@@ -11,6 +11,9 @@
 
 #include <pc.h>
 
+#include <iostream>
+#include <iomanip>
+
 #include "misc/util.h"
 #include "misc/debug.h"
 #include "misc/assert.h"
@@ -26,11 +29,11 @@ void outhex(int val)
 {
 	int a;
 
-	debug->form("%02x ", val);
+	*debug << std::hex << std::setfill('0') << std::setw(2) << int(val) << std::dec << std::setfill(' ') << ' ';
 	for (a = 0;a < 8;a++) {
-		debug->form("%c", (val & (128 >> a)) ? '1' : '0');
+		*debug << ((val & (128 >> a)) ? '1' : '0');
 	}
-	debug->form(" - ");
+	*debug << " - ";
 }
 #endif
 
@@ -192,7 +195,7 @@ Cable::detect(int bios_nr, const char *cable_type)
 		mode = _lpt->get_mode(a);
 		if (mode == LPT_MODE_NONE) continue;
 		nr = _lpt->get_bios_nr(base);
-		debug->form("  %03xh - ", base);
+		*debug << "  " << std::hex << std::setfill('0') << std::setw(3) << base << std::dec << std::setfill(' ') << "h - ";
 		if (detectX1541(base)) {
 			if (nr > 0) {
 				sprintf(buf, "X1541 cable at %03xh [LPT%d]",

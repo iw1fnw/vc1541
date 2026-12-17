@@ -29,7 +29,7 @@ inline void tsc_read(profile_value *val)
 		: "=a" (val->lh.lo),  /* EAX, 0 */
 		  "=d" (val->lh.hi)   /* EDX, 1 */
 		: /* no inputs */
-		: "eax", "edx"
+		: /* no clobbers (outputs are considered clobbers by default) */
           );
 }
 

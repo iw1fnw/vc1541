@@ -14,7 +14,7 @@
 #define Uses_TWindow
 #define Uses_TScroller
 #define Uses_TScrollBar
-#include <tvision/tv.h>
+#include <tv.h>
 
 #include "misc/debug.h"
 #include "misc/vector.h"

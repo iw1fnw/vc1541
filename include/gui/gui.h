@@ -41,7 +41,7 @@
 #define Uses_otstream
 #define Uses_TStringCollection
 #define Uses_TPalette
-#include <tvision/tv.h>
+#include <tv.h>
 
 #include "libvfs/dir.h"
 #include "libvfs/device.h"

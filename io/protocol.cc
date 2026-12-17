@@ -39,7 +39,7 @@
 #ifdef MSDOS
 static unsigned int videoseg = 0xb8010;
 
-void DPRINT(void *s)
+void DPRINT(const void *s)
 {
 #if 1
 	unsigned short a = 0x0f00 | (*((char *)s) & 0xff);
@@ -330,7 +330,7 @@ void Protocol::sendDir(Directory *dir, const char *pattern)
 	byte_t c;
 	word_t a, len, addr;
 
-        *debug << "sending directory...\n";
+        *debug << "sending directory..." << endl;
 
 	addr = 0x0801;
 	putIEC(addr);				// load address low
@@ -401,7 +401,7 @@ void Protocol::sendFile(File *file)
 
 	if (file == NULL) return;
 
-        *debug << "sending file (" << file->path() << ")...\n";
+        *debug << "sending file (" << file->path() << ")..." << endl;
 
 	c2 = file->getc();
 	if (c2 == EOF) return;
@@ -426,9 +426,9 @@ void Protocol::sendFile(File *file)
 		if ((b++ % 254) == 0) {
 			c++;
 			if ((c % 8) == 0)
-				*debug << "[" << c << "]" << endl;
+				*debug << "[" << setw(3) << c << "]" << endl;
 			else
-				*debug << "[" << c << "] ";
+				*debug << "[" << setw(3) << c << "] ";
 		}
 	}
 }
@@ -535,7 +535,7 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 		_dev->handle_command(command);
 		/*
 		for (size_t x = 0;x < strlen(iobuf);x++) {
-			debug->form("%02x ", iobuf[x] & 0xff);
+			*debug << hex << setfill('0') << setw(2) << (iobuf[x] & 0xff) << dec << setfill(' ') << ' ';
 		}
 		*debug << endl;
 		*/
@@ -660,7 +660,7 @@ void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
 	} while (!eoi);
 	iobuf[a] = '\0';
 
-	// debug->form("Protocol::handleOPEN(): -> %s\n", iobuf);
+	// *debug << "Protocol::handleOPEN(): -> " << iobuf << endl;
 	switch (sec_addr) {
 	case 0:
 	case 1:
@@ -677,7 +677,7 @@ void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
 
 void Protocol::handleCLOSE(Device * /* dev */, int /* sec_addr */)
 {
-	// debug->form("Protocol::handleCLOSE(): sec_addr = %d\n", sec_addr);
+	// *debug << "Protocol::handleCLOSE(): sec_addr = " << sec_addr << endl;
 }
 
 void Protocol::putFL(byte_t val)

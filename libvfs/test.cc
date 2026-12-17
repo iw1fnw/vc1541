@@ -1,4 +1,4 @@
-#include <iostream.h>
+#include <iostream>
 
 #include "libvfs/fs_fact.h"
 

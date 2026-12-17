@@ -11,7 +11,8 @@
 #ifdef MSDOS
 
 #include <pc.h>
-#include <iostream.h>
+#include <iostream>
+#include <iomanip>
 #include <sys/types.h>
 #include <sys/movedata.h>
 
@@ -89,7 +90,7 @@ LPT::lpt_mode(int base)
 	 *  check whether addr is a valid port address
 	 */
 	if ((addr & ~0x1fc) != 0x202) {
-		debug->form("  invalid port address: 0x%04x\n", base);
+		*debug << "  invalid port address: 0x" << hex << setfill('0') << setw(4) << base << dec << setfill(' ') << endl;
 		return LPT_MODE_NONE;
 	}
 
@@ -244,12 +245,12 @@ LPT::detect(void)
 	*debug << "- checking BIOS for parallel ports..." << endl;
 	for (a = 0;a < NR_OF_BIOS_PORTS;a++) {
 		if (_bios_port[a] == 0) continue;
-		debug->form("  LPT%d is at %03xh\n", a + 1, _bios_port[a]);
+		*debug << "  LPT" << a + 1 << " is at 0x" << hex << setfill('0') << setw(3) << _bios_port[a] << dec << setfill(' ') << endl;
 	}
 
 	*debug << "- detecting parallel ports..." << endl;
 	for (a = 0;a < NR_OF_STD_PORTS;a++) {
-		debug->form("  %03xh - ", _std_port[a]);
+		*debug << "  0x" << hex << setfill('0') << setw(3) << _std_port[a] << dec << setfill(' ') << " - ";
 		_port[a].base = _std_port[a];
 		_port[a].mode = lpt_mode(_port[a].base);
 		switch (_port[a].mode) {

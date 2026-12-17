@@ -14,8 +14,8 @@
 #include <go32.h>
 #include <dpmi.h>
 #include <unistd.h>
-#include <iostream.h>
-#include <iomanip.h>
+#include <iostream>
+#include <iomanip>
 
 #include "misc/debug.h"
 #include "vc1541/io_dos.h"

@@ -9,8 +9,8 @@
 
 #ifdef MSDOS
 
-#include <iostream.h>
-#include <iomanip.h>
+#include <iostream>
+#include <iomanip>
 
 #include <dir.h>
 #include <bios.h>

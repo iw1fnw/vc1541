@@ -46,8 +46,8 @@ CmdLineArgs::CmdLineArgs(int *argc, char ***argv)
 			if (!_arg[b].has_arg) break;
 			a++;
 			if (a >= *argc) {
-				(*debug) << "* Warning: missing parameter for option '" << _arg[b].name << "'!" << endl;
-				(*debug) << "           ignoring this option." << endl;
+				*debug << "* Warning: missing parameter for option '" << _arg[b].name << "'!" << endl;
+				*debug << "           ignoring this option." << endl;
 				_arg[b].is_given = false;
 				break;
 			}
@@ -61,8 +61,8 @@ CmdLineArgs::CmdLineArgs(int *argc, char ***argv)
 			break;
 		}
 		if (!found) {
-			(*debug) << "* Warning: unknown option '" << (*argv)[a] << "'!" << endl;
-			(*debug) << "           ignoring this option." << endl;
+			*debug << "* Warning: unknown option '" << (*argv)[a] << "'!" << endl;
+			*debug << "           ignoring this option." << endl;
 		}
 		a++;
 	}

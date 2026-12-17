@@ -1,4 +1,4 @@
-#ifdef DJGPP
+\n#ifdef DJGPP
 #include <pc.h>
 #endif /* DJGPP */
 
@@ -89,10 +89,9 @@ static bool constrain_lpt(const char *name, const char *arg)
 	int val = strtol(arg, &endp, 0);
 
 	if ((val >= 1) && (val <= 4) && (endp[0] == '\0')) return true;
-	debug->form("* Warning: invalid argument (%s) for option '%s'!\n",
-		    arg, name);
-	debug->form("           ignoring this option.\n");
-	debug->form("           valid arguments: 1 - 4.\n");
+	*debug << "* Warning: invalid argument (" << arg << ") for option '" << name << "'!" << endl
+	       << "           ignoring this option." << endl
+	       << "           valid arguments: 1 - 4." << endl;
 	return false;
 }
 
@@ -103,10 +102,9 @@ static bool constrain_mhz(const char *name, const char *arg)
 	int val = strtol(arg, &endp, 0);
 
 	if ((val >= 33) && (val <= 1000) && (endp[0] == '\0')) return true;
-	debug->form("* Warning: invalid argument (%s) for option '%s'!\n",
-		    arg, name);
-	debug->form("           ignoring this option.\n");
-	debug->form("           valid arguments: 33 - 1000.\n");
+	*debug << "* Warning: invalid argument (" << arg << ") for option '" << name << "'!" << endl
+	       << "           ignoring this option." << endl
+	       << "           valid arguments: 33 - 1000." << endl;
 	return false;
 }
 
@@ -185,17 +183,16 @@ static int findPort(int lpt) {
 	lptMode mode;
 
 	if (lpt < 0) {
-		debug->form("- trying LPT%d...\n", -lpt);
+		*debug << "- trying LPT" << -lpt << "..." << endl;
 		port = findBIOSPort(-lpt);
 		if (port < 0) {
-			debug->form("* parallel port LPT%d is not available!\n",
-				    -lpt);
+			*debug << "* parallel port LPT" << -lpt << " is not available!" << endl;
 			return 0;
 		}
-		debug->form("+ using parallel port at %03xh.\n", port);
+		*debug << "+ using parallel port at " << hex << setfill('0') << setw(3) << port << dec << setfill(' ') << "h." << endl;
 		return port;
 	} else if (lpt == 0) {
-	        *debug << "- scanning parallel ports...\n";
+	        *debug << "- scanning parallel ports..." << endl;
 		for(a = 0;a < NR_OF_PORTS;a++) {
 	                port = port_address[a];
 
@@ -211,17 +208,17 @@ static int findPort(int lpt) {
 						outportb(port, 0x00);
 						if (!(inportb(port + 1) & 0x08)) {
 							// 3. test passed
-					                debug->form("+ using detected cable at %03xh.\n", port);
-	                                                return port;
+							*debug << "+ using detected cable at " << hex << setfill('0') << setw(3) << port << dec << setfill(' ') << "h." << endl;
+							return port;
 						}
 					}
 	                        }
 			}
 		}
-               	*debug << "* no cable detected.\n";
+		*debug << "* no cable detected." << endl;
 	        return 0;
 	} else {
-		debug->form("+ using parallel port at %03xh.\n", port);
+		*debug << "+ using parallel port at " << hex << setfill('0') << setw(3) << port << dec << setfill(' ') << "h." << endl;
 		return port;
 	}
 }
@@ -266,7 +263,7 @@ void detectProcessorSpeed(int mhz)
 
 	if (mhz != 0) {
 		_mhz = mhz;
-		debug->form("+ processor speed set to %dMHz.\n", mhz);
+		*debug << "+ processor speed set to " << mhz << "MHz." << endl;
 		return;
 	}
 
@@ -283,8 +280,8 @@ void detectProcessorSpeed(int mhz)
 
         _mhz = (5 * mhz2 - 4 * mhz1) / 6 + 1;
 
-        *debug << " done.\n";
-        *debug << "+ processor seems to run at " << dec << _mhz << "MHz.\n";
+        *debug << " done." << endl;
+        *debug << "+ processor seems to run at " << dec << _mhz << "MHz." << endl;
 }
 
 void print_info()

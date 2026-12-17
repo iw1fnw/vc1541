@@ -263,14 +263,12 @@ int main(int argc, char **argv)
 
 		if (!args->isGiven("-notsc") && check_tsc()) {
 			if (args->isGiven("-speed")) {
-				debug->form("* Warning: option '-speed' is ignored,");
-				debug->form(" use '-mhz' instead.\n");
+				*debug << "* Warning: option '-speed' is ignored, use '-mhz' instead." << endl;
 			}
 			io = new IO_DOS_TSC(mhz, port, extended_cable);
 		} else {
 			if (args->isGiven("-mhz")) {
-				debug->form("* Warning: option '-mhz' is ignored,");
-				debug->form(" use '-speed' instead.\n");
+				*debug << "* Warning: option '-mhz' is ignored, use '-speed' instead." << endl;
 			}
 			io = new IO_DOS(speed, port, extended_cable);
 		}
