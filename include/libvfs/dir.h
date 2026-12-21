@@ -1,10 +1,21 @@
 /*
- *  $Id: dir.h,v 1.5 1998/10/26 03:03:04 tp Exp $
+ *  VC1541 - Commodore 1541 Emulator
  *
- *
+ *  Original version:
  *  Copyright (C) 1997 Torsten Paul
  *
+ *  Modifications and maintenance:
+ *  Copyright (C) 2026 Alberto Busso
+ *
  *  This file is part of VC1541, the Commodore Floppy 1541 Emulator.
+ *
+ *  VC1541 is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License, version 3
+ *  or (at your option) any later version.
+ *
+ *  See the LICENSE file for details.
+ *
+ *  Modified from the original version in 2026.
  */
 
 #ifndef __libvfs_dir_h
@@ -17,8 +28,6 @@
 
 #include "misc/debug.h"
 #include "libvfs/common.h"
-
-using namespace std;
 
 class DirectoryEntry
 {

@@ -1,11 +1,21 @@
 /*
- *  $Id: lpt.cc,v 1.1 1998/10/26 02:59:06 tp Exp $
+ *  VC1541 - Commodore 1541 Emulator
  *
+ *  Original version:
+ *  Copyright (C) 1997 Torsten Paul
  *
- *  Copyright (C) 1997 Wolfgang Moser
- *  (original code was written in assembler; ported to C++ by Torsten Paul)
+ *  Modifications and maintenance:
+ *  Copyright (C) 2026 Alberto Busso
  *
  *  This file is part of VC1541, the Commodore Floppy 1541 Emulator.
+ *
+ *  VC1541 is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License, version 3
+ *  or (at your option) any later version.
+ *
+ *  See the LICENSE file for details.
+ *
+ *  Modified from the original version in 2026.
  */
 
 #ifdef MSDOS

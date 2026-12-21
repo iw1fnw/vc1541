@@ -1,10 +1,21 @@
 /*
- *  $Id: gui.cc,v 1.7 1998/10/26 03:02:54 tp Exp $
+ *  VC1541 - Commodore 1541 Emulator
  *
- *
+ *  Original version:
  *  Copyright (C) 1997 Torsten Paul
  *
+ *  Modifications and maintenance:
+ *  Copyright (C) 2026 Alberto Busso
+ *
  *  This file is part of VC1541, the Commodore Floppy 1541 Emulator.
+ *
+ *  VC1541 is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License, version 3
+ *  or (at your option) any later version.
+ *
+ *  See the LICENSE file for details.
+ *
+ *  Modified from the original version in 2026.
  */
 
 #include "gui/gui.h"
@@ -12,7 +23,6 @@
 #include "misc/util.h"
 #include "misc/assert.h"
 #include "vc1541/version.h"
-
 
 #define _MODULE_ "GUI: "
 
@@ -252,7 +262,7 @@ void TDirList::handleEvent(TEvent &event)
 		case kbLeft:
 			event.what = evCommand;
 	                event.message.command = cmChdir;
-        	        event.message.infoPtr =	(char *)"..";
+	                event.message.infoPtr =	(char *)"..";
 	                putEvent(event);
 		        clearEvent(event);
 			break;

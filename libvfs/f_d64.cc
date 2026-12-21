@@ -1,10 +1,21 @@
 /*
- *  $Id: f_d64.cc,v 1.1 1998/10/26 03:02:09 tp Exp $
+ *  VC1541 - Commodore 1541 Emulator
  *
- *
+ *  Original version:
  *  Copyright (C) 1997 Torsten Paul
  *
+ *  Modifications and maintenance:
+ *  Copyright (C) 2026 Alberto Busso
+ *
  *  This file is part of VC1541, the Commodore Floppy 1541 Emulator.
+ *
+ *  VC1541 is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License, version 3
+ *  or (at your option) any later version.
+ *
+ *  See the LICENSE file for details.
+ *
+ *  Modified from the original version in 2026.
  */
 
 #include "misc/debug.h"

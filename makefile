@@ -13,7 +13,7 @@
 # Configuration (command line or environment):
 #   PLATFORM              dos or linux (autodetected with uname -s)
 #   MODE                  release or debug
-#   TVISION               magiblot or setsoft
+#   TVISION               magiblot (linux default) or setsoft (dos default)
 #   LIBTVDIR              tvision source/install directory
 #   LIBTV                 tvision library archive
 #   SANITIZE              Linux only, e.g. SANITIZE=address

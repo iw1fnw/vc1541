@@ -1,4 +1,4 @@
-\n#ifdef DJGPP
+#ifdef DJGPP
 #include <pc.h>
 #endif /* DJGPP */
 
