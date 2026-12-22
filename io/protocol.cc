@@ -21,17 +21,6 @@
 #include <ctype.h>
 #include <iostream>
 #include <iomanip>
-#include <setjmp.h>
-
-#ifdef MSDOS
-#include <pc.h>
-#include <dos.h>
-#endif /* MSDOS */
-#ifdef LINUX
-#include <sys/io.h>
-#define inportb(port) inb(port)
-#define outportb(port,val) outb(val,port)
-#endif
 
 #include "vc1541/io.h"
 #include "vc1541/protocol.h"
@@ -41,267 +30,28 @@
 
 #include "libvfs/dir.h"
 
-#if 1
-#ifdef MSDOS
-#define USE_CLI
-#endif /* MSDOS */
-#endif
-
-#ifdef MSDOS
-static unsigned int videoseg = 0xb8010;
-
-void DPRINT(const void *s)
+Protocol::Protocol(IECBus *bus, GUI *gui, Device *dev)
 {
-#if 1
-	unsigned short a = 0x0f00 | (*((char *)s) & 0xff);
-
-	asm (
-		"movw %%ax, %%gs:(%%ebx)\n\t"
-		: /* no output */
-		: "a" ((unsigned short)a), "b" (videoseg)
-	);
-	videoseg = (videoseg + 2) & 0xb807f;
-#endif
-}
-
-void IDLE(void)
-{
-#if 1
-	static char s[] = "|/-\\";
-	static int count = 0;
-	unsigned short a = 0x0f00 | s[count];
-
-        asm (
-        	"movw %%ax, %%gs:(%%ebx)\n\t"
-                : /* no output */
-                : "a" ((unsigned short)a), "b" (videoseg)
-        );
-        if (++count > 3) count = 0;
-#endif
-}
-#endif /* MSDOS */
-
-#ifdef LINUX
-void DPRINT(const void * /* s */)
-{
-}
-
-void IDLE(void)
-{
-}
-#endif /* LINUX */
-
-Protocol::Protocol(IO *io, GUI *gui, Device *dev)
-{
-	_io  = io;
+	_bus = bus;
 	_gui = gui;
 	_dev = dev;
-
-#ifdef MSDOS
-	union REGS r;
-
-	/*
-	 *  get video mode
-	 *
-	 *  if we get r.h.al == 7 we are displaying on MDA
-	 */
-	r.w.ax = 0x0f00;
-	int86(0x10, &r, &r);
-
-	if ((r.h.al != 7) && (inportb(0x3cc) & 1)) {
-		videoseg = 0xb8010;
-		// col      = 0x03;
-		// colxor   = 0x0f;
-		*debug << "+ using color display." << endl;
-	} else {
-		videoseg = 0xb0010;
-		// col      = 0x03;
-		// colxor   = 0x7f;
-		*debug << "+ using monochrome display." << endl;
-	}
-#endif
-
+	_sent = 0;
+	_bus->setDevice(_dev->id());
 	_update = NULL;
         _deferred_delete = NULL;
+
+	MODE();		// Set video mode for debug messages
 }
 
 int Protocol::getIEC(byte_t *ret, int check_atn)
 {
-	int eoi;
-	byte_t b;
-	byte_t DATA     = _io->DATA;
-	byte_t CLOCK    = _io->CLOCK;
-	byte_t DATA_BIT = _io->DATA_BIT;
-
-#ifdef USE_CLI
-	//asm ("cli\n\t");
-#endif /* USE_CLI */
-
-	eoi = 0;
-	if (_io->wait(CLOCK, 0)) return 0;                    	       /* [$e9d5] */
-
-	_io->set(DATA, 0);                                    	       /* [$e9d7] */
-	if (_io->wait(DATA, 0)) return 0;   /* [$ff25] (patch called from $e9dc) */
-
-	/*
-	 *  check for eoi
-	 */
-	if (_io->waitEOI(CLOCK, CLOCK)) {  		                       /* [$e9ee] */
-		eoi = 1;
-		DPRINT("*");
-		_io->set(_io->DATA, _io->DATA);                        	       /* [$e9f2] */
-		if (check_atn) {
-			if (_io->microSleepATN(80)) return 1;                  /* [$e9f8] */
-		} else {
-			_io->microSleep(80);
-		}
-		_io->set(_io->DATA, 0);                                        /* [$e9fa] */
-		if (_io->wait(CLOCK, CLOCK)) return 0;               /* [$ea05] */
-	}
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b = (_io->get(DATA) >> DATA_BIT);
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b |= (_io->get(DATA) >> DATA_BIT) << 1;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b |= (_io->get(DATA) >> DATA_BIT) << 2;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b |= (_io->get(DATA) >> DATA_BIT) << 3;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b |= (_io->get(DATA) >> DATA_BIT) << 4;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b |= (_io->get(DATA) >> DATA_BIT) << 5;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b |= (_io->get(DATA) >> DATA_BIT) << 6;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
-	b |= (_io->get(DATA) >> DATA_BIT) << 7;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
-
-	_io->set(DATA, DATA);                                    /* [$ea28] */
-
-	*ret = ~b;  	                   /* all bits we got need to be inverted */
-
-	DPRINT(ret);
-
-	if (eoi) {
-		_io->set(CLOCK, CLOCK);                              /* c64: [$ee0d] */
-		_io->set(DATA, DATA);                                /* c64: [$ee10] */
-	}
-	if (check_atn) {
-		if (_io->microSleepATN(100)) return 1;               /* c64: [$ee0a] */
-	} else {
-		_io->microSleep(100);
-	}
-
-#ifdef USE_CLI
-	//asm("sti\n\t");
-#endif
-
-	return eoi;
+	return _bus->get(ret, check_atn);
 }
 
 int Protocol::putIEC(byte_t b, int eoi, int check_atn)
 {
-	int a;
-	byte_t tmp;
-	int flag = 0;
-
-	/*
-	 *  DELAY c64: [$ee1b]
-	 */
-
-#ifdef USE_CLI
-	//asm ("cli\n\t");
-#endif /* USE_CLI */
-
-	DPRINT(&b);
-	_io->_timeout = 0;
-	if (check_atn) {
-		if (_io->microSleepATN(100)) return 1;
-	} else {
-		_io->microSleepATN(100);
-	}
-
-	tmp = _io->get(_io->DATA);                               /* [$e919] */
-	_io->set(_io->CLOCK, 0);                    		 /* [$e91f] */
-
-    	if (tmp) {                     			         /* [$e923] */
-		if (_io->wait(_io->DATA, 0)) return 0;	         /* [$e92d] */
-		flag = eoi;
-		if (eoi) DPRINT("e");
-	} else {
-		DPRINT("=");
-		DPRINT("1");
-		flag = 1;			       /* [$e923] force eoi */
-	}
-	if (flag) {
-		DPRINT("=");
-		DPRINT("2");
-		if (_io->wait(_io->DATA, 0)) return 0;		 /* [$e93f] */
-		if (_io->wait(_io->DATA, _io->DATA)) return 0;	 /* [$e949] */
-	}
-
-	_io->set(_io->CLOCK, _io->CLOCK);        		 /* [$e94b] */
-	if (_io->wait(_io->DATA, 0)) return 0; 		         /* [$e956] */
-
-	for (a = 0;a < 8;a++) {
-
-		/*
- 		 *  DELAY c64: [$ee5a]
- 		 */
-		if (check_atn) {
-			if (_io->microSleepATN(70)) return 1;
-		} else {
-			_io->microSleep(70);
-		}
-
-		if (_io->get(_io->DATA)) {
-			DPRINT("~");
-			return 1;			         /* [$e961] */
-		}
-		if (b & (1 << a)) {
-			_io->set(_io->DATA, 0);     	         /* [$e973] */
-		} else {
-		        _io->set(_io->DATA, _io->DATA);          /* [$e96e] */
-		}
-		_io->set(_io->CLOCK, 0);     		         /* [$e976] */
-		_io->microSleep(70);     /* [$e97d -> $fef3] delay for 1541 */
-
-		/*
-		 *  DELAY c64: [$ee67]
-		 */
-
-		_io->set(_io->CLOCK, _io->CLOCK);       /* [$e980 -> $fefb] */
-		_io->set(_io->DATA, 0);   	        /* [$e980 -> $fefb] */
-	}
-
-	if (check_atn) {
-		if (_io->microSleepATN(100)) return 1;
-	} else {
-		//_io->microSleep(100);
-	}
-
-	if (_io->wait(_io->DATA, _io->DATA)) return 0;		 /* [$e98f] */
-
-#ifdef USE_CLI
-	//asm("sti\n\t");
-#endif
-
-	return flag;
+	_sent = 1;
+	return _bus->put(b, eoi, check_atn);
 }
 
 void Protocol::sendDirLine(word_t *addr, DirectoryEntry *de)
@@ -325,13 +75,13 @@ void Protocol::sendDirLine(word_t *addr, DirectoryEntry *de)
 	putIEC(*addr >> 8);
 	putIEC(blocks);
 	putIEC(blocks >> 8);
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 	for (a = 0;a < b;a++)        putIEC(' ');
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 	for (a = 0;a < len;a++)	     putIEC(name[a]);
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 	for (a = 0;a < 18 - len;a++) putIEC(' ', 0);
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 	for (a = 0;a < 5;a++)	     putIEC(type[a]);
 	putIEC(0x00);
 }
@@ -346,7 +96,7 @@ void Protocol::sendDir(Directory *dir, const char *pattern)
 	addr = 0x0801;
 	putIEC(addr);				// load address low
 	putIEC(addr >> 8);			// load address hi
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 
 	len = strlen(dir->title());
 	addr += len + 5;
@@ -354,7 +104,7 @@ void Protocol::sendDir(Directory *dir, const char *pattern)
 	putIEC(addr >> 8);			// link pointer high
 	putIEC(0x00);				// line number low
 	putIEC(0x00);				// line number high
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 
 	putIEC('\x12');				// reverse
 	putIEC('"');				// "
@@ -362,11 +112,11 @@ void Protocol::sendDir(Directory *dir, const char *pattern)
 		c = toupper(dir->title()[a]);
 		if (c == '\\') c = '/';
 		putIEC(c);			// directory name
-		if (_io->_timeout) return;
+		if (_bus->timeout()) return;
 	}
 	putIEC('"');				// "
 	putIEC(0x00);				// end of line
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 
 	for (Directory::iterator it = dir->begin();it != dir->end();it++) {
 		if (pattern != NULL) {
@@ -380,7 +130,7 @@ void Protocol::sendDir(Directory *dir, const char *pattern)
 			}
 		}
 		sendDirLine(&addr, *it);
-		if (_io->_timeout) return;
+		if (_bus->timeout()) return;
 	}
 
 	putIEC(addr);				// link pointer low
@@ -432,7 +182,7 @@ void Protocol::sendFile(File *file)
 			break;
 		} else {
 			putIEC(c1);
-			if (_io->_timeout) return;
+			if (_bus->timeout()) return;
 		}
 		if ((b++ % 254) == 0) {
 			c++;
@@ -467,7 +217,7 @@ void Protocol::receiveFile(Device *dev, char *name)
 
 	a = 0;
 	do {
-		if (_io->get(_io->ATN)) {
+		if (_bus->atnAsserted()) {
 			DPRINT("*");
 			DPRINT("A");
 			DPRINT("*");
@@ -475,7 +225,7 @@ void Protocol::receiveFile(Device *dev, char *name)
 		}
 		eoi = getIEC(&b);
 		f->putc(b);
-		if (_io->_timeout) break;
+		if (_bus->timeout()) break;
 	} while (!eoi);
 
 	delete f;
@@ -507,7 +257,7 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 		/*
 		a = 0;
 		do {
-			if (_io->get(_io->ATN)) {
+			if (_bus->atnAsserted()) {
 				DPRINT("*");
 				DPRINT("A");
 				DPRINT("*");
@@ -518,7 +268,7 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 				iobuf[a++] = b;
 				iobuf[a] = '\0';
 			}
-			if (_io->_timeout) return;
+			if (_bus->timeout()) return;
 		} while (!eoi);
 		*/
 		break;
@@ -531,7 +281,7 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 
 		a = 0;
 		do {
-			if (_io->get(_io->ATN)) {
+			if (_bus->atnAsserted()) {
 				DPRINT("*");
 				DPRINT("A");
 				DPRINT("*");
@@ -539,7 +289,7 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 			}
 			eoi = getIEC(&b);
 			command[a++] = b;
-			if (_io->_timeout) break;
+			if (_bus->timeout()) break;
 		} while (!eoi);
 		command[a] = '\0';
 
@@ -576,7 +326,7 @@ void Protocol::handleTALK(Device *dev, int sec_addr, char *s)
 
 		while ((c = dev->error_char()) != '\0') {
 			if (putIEC(c, 0, 1)) return;
-			if (_io->_timeout) return;
+			if (_bus->timeout()) return;
 			dev->error_next();
 		}
 		if (putIEC(0x0d, 0, 1)) return; /* no eoi here! */
@@ -590,7 +340,7 @@ void Protocol::handleTALK(Device *dev, int sec_addr, char *s)
 			while (1) {
 				c = dev->channel_char(sec_addr);
 				if (putIEC(c, 0, 1)) return;
-				if (_io->_timeout) return;
+				if (_bus->timeout()) return;
 				dev->channel_next(sec_addr);
 			}
 			break;
@@ -659,7 +409,7 @@ void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
 	*debug << "Protocol::handleOPEN(): sec_addr = " << sec_addr << endl;
 	a = 0;
 	do {
-		if (_io->get(_io->ATN)) {
+		if (_bus->atnAsserted()) {
 			DPRINT("*");
 			DPRINT("A");
 			DPRINT("*");
@@ -667,7 +417,7 @@ void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
 		}
 		eoi = getIEC(&b);
 		iobuf[a++] = b;
-		if (_io->_timeout) break;
+		if (_bus->timeout()) break;
 	} while (!eoi);
 	iobuf[a] = '\0';
 
@@ -695,6 +445,8 @@ void Protocol::putFL(byte_t val)
 {
 	int a;
 	byte_t b;
+
+	IO *_io = _bus->lineIO();
 
 	_io->set(_io->CLOCK, 0);
 	_io->set(_io->DATA, _io->DATA);
@@ -747,6 +499,8 @@ void Protocol::handleFASTLOAD(Device *dev, int /* sec_addr */)
 	long size;
  	word_t val;
 	byte_t b, c;
+
+	IO *_io = _bus->lineIO();
 
 	DPRINT("=");
 	DPRINT(">");
@@ -842,116 +596,92 @@ void Protocol::handleATN(void)
 	static char iobuf[4096]; /* fixme: */
 	byte_t mode, sec_addr;
 
-#ifdef USE_CLI
-	//asm ("cli\n\t");
-#endif /* USE_CLI */
+	_bus->clearTimeout();
 
-	_io->_timeout = 0;
+	_bus->atnBegin();
 
-	_io->wait(_io->CLOCK, 0);             			       /* [$e882] */
+	_bus->getCommand(&b);	  					     /* get device number */
+	if (_bus->timeout()) return;
 
-	DPRINT("a");
-
-	_io->microSleep(200);
-	getIEC(&b);	  					     /* get device number */
-	if (_io->_timeout) return;
-
-	mode = b & IO::IEC_COMMAND;
+	mode = b & IEC_COMMAND;
 	switch (mode) {
-	case IO::IEC_UNLISTEN:
+	case IEC_UNLISTEN:
 		DPRINT("L");
-		_io->wait(_io->ATN, 0);
-		DPRINT("A");
+		_bus->atnEnd();
 		return;
-	case IO::IEC_UNTALK:
+	case IEC_UNTALK:
 		DPRINT("T");
-		_io->wait(_io->ATN, 0);
-		DPRINT("A");
+		_bus->atnEnd();
 		return;
-	case IO::IEC_LISTEN:
+	case IEC_LISTEN:
 		DPRINT("l");
 		/*
 		 *  release bus if an other device is addressed
 		 */
-		if (_dev->id() != (b & IO::IEC_DEVICE)) {
-			DPRINT("-");
-			_io->set(_io->DATA | _io->CLOCK, 0);  	       /* [$e8ff] */
-			while (_io->wait(_io->ATN, 0));	 	       /* [$e907] */
-			DPRINT("A");
+		if (_dev->id() != (b & IEC_DEVICE)) {
+			_bus->releaseBus();			       /* [$e8ff] */
+			while (_bus->atnEnd());			       /* [$e907] */
 			return;
 		}
 		break;
-	case IO::IEC_TALK:
+	case IEC_TALK:
 		DPRINT("t");
-
 		/*
 		 *  release bus if an other device is addressed
 		 */
-		if (_dev->id() != (b & IO::IEC_DEVICE)) {
-			DPRINT("-");
-			_io->set(_io->DATA | _io->CLOCK, 0);  	       /* [$e8ff] */
-			while (_io->wait(_io->ATN, 0));	 	       /* [$e907] */
-			DPRINT("A");
+		if (_dev->id() != (b & IEC_DEVICE)) {
+			_bus->releaseBus();			       /* [$e8ff] */
+			while (_bus->atnEnd());			       /* [$e907] */
 			return;
 		}
 		break;
 	}
 
-	_io->microSleep(200);
-	getIEC(&c);              		 /* get secondary address */
+	_bus->getCommand(&c);              		 /* get secondary address */
 
-	if (_io->_timeout) return;
+	if (_bus->timeout()) return;
 
-#ifdef USE_CLI
-	//asm("sti\n\t");
-#endif /* USE_CLI */
-
-	switch (c & IO::IEC_MODE) {
-	case IO::IEC_OPEN:
-		_io->wait(_io->ATN, 0);					/* [$e907] */
-		DPRINT("A");
+	switch (c & IEC_MODE) {
+	case IEC_OPEN:
+		_bus->atnEnd();						/* [$e907] */
 		DPRINT("o");
-		sec_addr = c & IO::IEC_ADDRESS;
+		sec_addr = c & IEC_ADDRESS;
 		handleOPEN(_dev, c, iobuf);			/* [$e8e7 -> $ea2e] */
 		DPRINT("O");
 		break;
-	case IO::IEC_CLOSE:
-		// _io->wait(_io->ATN, 0);				/* [$e907] */
-		DPRINT("A");
+	case IEC_CLOSE:
+		// _bus->atnEnd();					/* [$e907] */
 		DPRINT("c");
-		sec_addr = c & IO::IEC_ADDRESS;
+		sec_addr = c & IEC_ADDRESS;
 		handleCLOSE(_dev, sec_addr);				/* [$e8ce -> $dac0] */
 		DPRINT("C");
 		break;
-	case IO::IEC_DATA:
+	case IEC_DATA:
 		DPRINT("d");
-		sec_addr = c & IO::IEC_ADDRESS;
+		sec_addr = c & IEC_ADDRESS;
 		switch (mode) {
-		case IO::IEC_LISTEN:
-			_io->wait(_io->ATN, 0);				/* [$e907] */
-			DPRINT("A");
+		case IEC_LISTEN:
+			_bus->atnEnd();					/* [$e907] */
 			handleLISTEN(_dev, sec_addr, iobuf);		/* [$e8e7 -> $ea2e] */
 			break;
-		case IO::IEC_TALK:
-			_io->set(_io->DATA | _io->CLOCK, 0);		/* [$e8ff] */
-			_io->wait(_io->ATN, 0);				/* [$e907] */
-			DPRINT("A");
-			_io->microSleep(200); /* FIXME */
-			_io->set(_io->DATA, 0);				/* [$e8f1] */
-			_io->set(_io->CLOCK, _io->CLOCK);		/* [$e8f4] */
-			_io->microSleep(200); /* FIXME */
+		case IEC_TALK:
+			_sent = 0;
+			_bus->startTalker();
 			handleTALK(_dev, sec_addr, iobuf);		/* [$e8f7 -> $e909] */
-                        //_io->microSleep(100);
-			_io->set(_io->DATA | _io->CLOCK, 0);
+			_bus->endTalker(_sent);
 			break;
 		}
 		DPRINT("D");
 		break;
-	case IO::IEC_FASTLOAD:
+	case IEC_FASTLOAD:
+		IO *_io = _bus->lineIO();
+		if (_io == NULL) {
+			_bus->atnEnd();
+			return;
+		}
 		_io->set(_io->DATA, 0);
 		_io->set(_io->CLOCK, _io->CLOCK);
-		_io->wait(_io->ATN, 0);
-		DPRINT("A");
+		_bus->atnEnd();
 
 		DPRINT(" ");
 		DPRINT(">");
@@ -965,12 +695,12 @@ void Protocol::handleATN(void)
 		DPRINT("D");
 		DPRINT("<");
 		DPRINT(" ");
-		sec_addr = c & IO::IEC_ADDRESS;
+		sec_addr = c & IEC_ADDRESS;
 		handleFASTLOAD(_dev, sec_addr);
 		return;
 	}
 
-	if (!_io->_timeout) return;
+	if (!_bus->timeout()) return;
 	DPRINT("*");
 	DPRINT("T");
 	DPRINT("*");
@@ -982,26 +712,15 @@ void Protocol::execute(void)
 
 	while (1) {
 		if (first) {
-			_io->set(_io->DATA | _io->CLOCK, 0);
+			_bus->releaseBus();
 			first = 0;
-			DPRINT("-");
 			DPRINT(">");
 			DPRINT(" ");
 		}
-		if (_io->get(_io->ATN)) {
-#ifdef USE_CLI
-			asm ("cli\n\t");
-#endif /* USE_CLI */
+		if (_bus->atnAsserted()) {
 			first = 1;
-			_io->set(_io->CLOCK, 0);		/* [$e86d] */
-			_io->set(_io->DATA, _io->DATA);		/* [$e870] */
 			handleATN();
-#ifdef MSDOS
-			if (inportb(0x60) == 1) break;		/* check ESC key */
-#endif
-#ifdef USE_CLI
-			asm("sti\n\t");
-#endif /* USE_CLI */
+			if (_bus->atnDone()) break;
 			continue;
 		}
 
@@ -1014,16 +733,10 @@ void Protocol::execute(void)
 			_update = NULL;
 		}
 
-		_io->microSleep(100);
+		_bus->idle();
 		IDLE();
 		if (!_gui->poll()) break;
-#ifdef MSDOS
-		//if (inportb(0x60) == 1) break;		/* check ESC key */
-#endif /* MSDOS */
 	}
-	_io->set(_io->DATA | _io->CLOCK, 0);
-#ifdef USE_CLI
-	asm("sti\n\t");
-#endif /* USE_CLI */
+	_bus->releaseBus();
 }
 

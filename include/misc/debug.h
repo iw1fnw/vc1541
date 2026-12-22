@@ -28,4 +28,8 @@ using namespace std;
 
 extern ostream *debug;
 
+void DPRINT(const void *s);
+void IDLE(void);
+void MODE(void);
+
 #endif /* __misc_debug_h */

@@ -40,6 +40,7 @@
 #ifdef LINUX
 #include "vc1541/io_linux.h"
 #endif /* LINUX */
+#include "vc1541/bus_lpt.h"
 #include "vc1541/protocol.h"
 #include "libvfs/device.h"
 #include "libvfs/fs_fact.h"
@@ -293,7 +294,8 @@ int main(int argc, char **argv)
 	Device   *dev  = new Device(gui, &fs_factory, devno);
         dev->chdir(dir);
 
-	Protocol *prot = new Protocol(io, gui, dev);
+	IECBus   *bus  = new IECBus_LPT(io);
+	Protocol *prot = new Protocol(bus, gui, dev);
 
 	((App *)gui)->newWindow(dev);
 #ifdef MSDOS
@@ -313,6 +315,7 @@ int main(int argc, char **argv)
 #endif /* MSDOS */
 	delete prot;
 	delete dev;
+	delete bus;
 	delete io;
 	delete args;
 	delete gui;

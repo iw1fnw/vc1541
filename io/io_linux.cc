@@ -27,6 +27,9 @@
 #include "misc/debug.h"
 #include "vc1541/io_linux.h"
 
+#define inportb(port) inb(port)
+#define outportb(port,val) outb(val,port)
+
 /* #define HAVE_TSC */
 #include "misc/profile.h"
 

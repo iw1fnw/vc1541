@@ -161,6 +161,7 @@ VPATH += misc
 
 SRCS = cmdline.cc \
        io.cc \
+       bus_lpt.cc \
        protocol.cc
 
 # ------------------------------------------------------------

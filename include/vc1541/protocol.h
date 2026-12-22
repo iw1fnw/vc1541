@@ -1,16 +1,27 @@
 /*
- *  $Id: protocol.h,v 1.4 1998/10/26 03:03:33 tp Exp $
+ *  VC1541 - Commodore 1541 Emulator
  *
- *
+ *  Original version:
  *  Copyright (C) 1997 Torsten Paul
  *
+ *  Modifications and maintenance:
+ *  Copyright (C) 2026 Alberto Busso
+ *
  *  This file is part of VC1541, the Commodore Floppy 1541 Emulator.
+ *
+ *  VC1541 is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License, version 3
+ *  or (at your option) any later version.
+ *
+ *  See the LICENSE file for details.
+ *
+ *  Modified from the original version in 2026.
  */
 
 #ifndef __io_protocol_h
 #define __io_protocol_h
 
-#include "vc1541/io.h"
+#include "vc1541/iecbus.h"
 #ifndef __KERNEL__
 #include "gui/gui.h"
 #endif
@@ -21,7 +32,8 @@ class Protocol
 private:
 	char   *_update;
 	File   *_deferred_delete;
-	IO     *_io;
+	IECBus *_bus;
+	int     _sent;
 #ifndef __KERNEL__
 	GUI    *_gui;
 	Device *_dev;
@@ -41,7 +53,20 @@ protected:
 	void handleCLOSE(Device *dev, int sec_addr);
 	void handleFASTLOAD(Device *dev, int sec_addr);
 public:
-	Protocol(IO *io
+	static const byte_t IEC_COMMAND  = 0xf0;
+	static const byte_t IEC_DEVICE   = 0x0f;
+	static const byte_t IEC_UNTALK   = 0x50;
+	static const byte_t IEC_UNLISTEN = 0x30;
+	static const byte_t IEC_LISTEN   = 0x20;
+	static const byte_t IEC_TALK     = 0x40;
+	static const byte_t IEC_MODE     = 0xf0;
+	static const byte_t IEC_ADDRESS  = 0x0f;
+	static const byte_t IEC_OPEN     = 0xf0;
+	static const byte_t IEC_CLOSE    = 0xe0;
+	static const byte_t IEC_FASTLOAD = 0xd0;
+	static const byte_t IEC_DATA     = 0x60;
+
+	Protocol(IECBus *bus
 #ifndef __KERNEL__
 		, GUI *gui, Device *dev
 #endif

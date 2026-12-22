@@ -1,10 +1,21 @@
 /*
- *  $Id: io.h,v 1.2 1998/10/26 03:03:30 tp Exp $
+ *  VC1541 - Commodore 1541 Emulator
  *
- *
+ *  Original version:
  *  Copyright (C) 1997 Torsten Paul
  *
+ *  Modifications and maintenance:
+ *  Copyright (C) 2026 Alberto Busso
+ *
  *  This file is part of VC1541, the Commodore Floppy 1541 Emulator.
+ *
+ *  VC1541 is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License, version 3
+ *  or (at your option) any later version.
+ *
+ *  See the LICENSE file for details.
+ *
+ *  Modified from the original version in 2026.
  */
 
 #ifndef __io_io_h
@@ -27,19 +38,6 @@ public:
 	int _timeout;
 
 public:
-	static const byte_t IEC_COMMAND  = 0xf0;
-	static const byte_t IEC_DEVICE   = 0x0f;
-	static const byte_t IEC_UNTALK   = 0x50;
-	static const byte_t IEC_UNLISTEN = 0x30;
-	static const byte_t IEC_LISTEN   = 0x20;
-	static const byte_t IEC_TALK     = 0x40;
-	static const byte_t IEC_MODE     = 0xf0;
-	static const byte_t IEC_ADDRESS  = 0x0f;
-	static const byte_t IEC_OPEN     = 0xf0;
-	static const byte_t IEC_CLOSE    = 0xe0;
-	static const byte_t IEC_FASTLOAD = 0xd0;
-	static const byte_t IEC_DATA     = 0x60;
-
 	byte_t ATN;
 	byte_t DATA;
 	byte_t CLOCK;
