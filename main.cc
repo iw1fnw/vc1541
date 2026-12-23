@@ -36,11 +36,14 @@
 #include "vc1541/cable.h"
 #ifdef MSDOS
 #include "vc1541/io_dos.h"
+#include "vc1541/ser_dos.h"
 #endif /* MSDOS */
 #ifdef LINUX
 #include "vc1541/io_linux.h"
+#include "vc1541/ser_lnx.h"
 #endif /* LINUX */
 #include "vc1541/bus_lpt.h"
+#include "vc1541/bus_ser.h"
 #include "vc1541/protocol.h"
 #include "libvfs/device.h"
 #include "libvfs/fs_fact.h"
@@ -67,6 +70,21 @@ static bool constrain_lpt(const char *name, const char *arg)
 	*debug << "           valid arguments: 1 - 4." << endl;
 	return false;
 }
+
+#ifdef MSDOS
+static bool constrain_com(const char *name, const char *arg)
+{
+	char *endp;
+
+	int val = strtol(arg, &endp, 0);
+
+	if ((val >= 1) && (val <= 4) && (endp[0] == '\0')) return true;
+	*debug << "* Warning: invalid argument (" << arg << ") for option '" << name << "'!" << endl;
+	*debug << "           ignoring this option." << endl;
+	*debug << "           valid arguments: 1 - 4." << endl;
+	return false;
+}
+#endif /* MSDOS */
 
 static bool constrain_cable(const char *name, const char *arg)
 {
@@ -123,12 +141,22 @@ CmdArguments CmdLineArgs::_arg[] = {
 	 */
 	{ "-h",       false,    false, NULL, NULL,
 	  "show this help" },
+	{ "-help",    false,    false, NULL, NULL,
+	  "same as -h" },
 	{ "-dev",      true,    false, NULL, constrain_dev,
 	  "set device number" },
 	{ "-dir",      true,    false, NULL, NULL,
 	  "set startup directory" },
 	{ "-lpt",      true,    false, NULL, constrain_lpt,
 	  "set printer port" },
+#ifdef MSDOS
+	{ "-com",      true,    false, NULL, constrain_com,
+	  "use the serial adapter on this COM port (1 - 4)" },
+#endif /* MSDOS */
+#ifdef LINUX
+	{ "-com",      true,    false, NULL, NULL,
+	  "use the serial adapter on this port (e.g. /dev/ttyUSB0)" },
+#endif /* LINUX */
 	{ "-cable",    true,    false, NULL, constrain_cable,
 	  "force cable type (X1541 or XE1541)" },
 	{ "-mhz",      true,    false, NULL, constrain_mhz,
@@ -144,24 +172,21 @@ CmdArguments CmdLineArgs::_arg[] = {
 	{ NULL,       false,    false, NULL, NULL }
 };
 
-void
-signal_handler_SIGSEGV(int /* sig */)
+void signal_handler_SIGSEGV(int /* sig */)
 {
 	sleep(2);
 	abort_str = "Oops, caught signal SEGV!\nBye bye...";
 	exit(1);
 }
 
-void
-signal_handler_SIGILL(int /* sig */)
+void signal_handler_SIGILL(int /* sig */)
 {
 	*debug << " *** SIGILL ***";
 	have_tsc = 0;
-        longjmp(jmp_buf_sigill, 0);
+	longjmp(jmp_buf_sigill, 0);
 }
 
-static int
-check_tsc(void)
+static int check_tsc(void)
 {
 	signal(SIGILL, signal_handler_SIGILL);
 	setjmp(jmp_buf_sigill);
@@ -169,15 +194,76 @@ check_tsc(void)
 	if (have_tsc) {
 		*debug << "- checking for 'rdtsc' instruction..." << flush;
 		asm("rdtsc");
-	        *debug << " ok.\n";
+		*debug << " ok.\n";
 	} else {
-	        *debug << " failed!\n";
+		*debug << " failed!\n";
 	}
 
 	signal(SIGILL, SIG_DFL);
 
 	return have_tsc;
 }
+
+/*
+ *  Open the port of the serial adapter given with '-com'.
+ *  Returns NULL if it can't be used.
+ */
+static Serial *open_serial(void)
+{
+	Serial *ser;
+
+#ifdef MSDOS
+	ser = new Serial_DOS(args->getIntValue("-com"));
+#endif /* MSDOS */
+#ifdef LINUX
+	ser = new Serial_Linux(args->getStringValue("-com"));
+#endif /* LINUX */
+	if (!ser->ok()) {
+		delete ser;
+		return NULL;
+	}
+	return ser;
+}
+
+/*
+ *  Find the cable on the parallel port and prepare the access to it.
+ *  Returns NULL if there is no cable.
+ */
+#ifdef MSDOS
+static IO *open_lpt(GUI *gui)
+{
+	int port;
+	int extended_cable;
+	LPT ports;
+	Cable cable(gui, &ports);
+
+	port = cable.detect(args->getIntValue("-lpt"), args->getStringValue("-cable"));
+	if (port == 0) return NULL;
+
+	extended_cable = (cable.get_type(port) == CABLE_XE1541);
+
+	if (!args->isGiven("-notsc") && check_tsc()) {
+		if (args->isGiven("-speed")) {
+			*debug << "* Warning: option '-speed' is ignored, use '-mhz' instead." << endl;
+		}
+		return new IO_DOS_TSC(args->getIntValue("-mhz"), port, extended_cable);
+	}
+
+	if (args->isGiven("-mhz")) {
+		*debug << "* Warning: option '-mhz' is ignored, use '-speed' instead." << endl;
+	}
+	return new IO_DOS(args->getIntValue("-speed"), port, extended_cable);
+}
+#endif /* MSDOS */
+#ifdef LINUX
+static IO *open_lpt(GUI * /* gui */)
+{
+	/* IO_Linux is not working yet */
+	*debug << "* parallel port not supported on Linux, file transfer disabled!" << endl;
+	*debug << "  use '-com' for the serial adapter." << endl;
+	return NULL;
+}
+#endif /* LINUX */
 
 void showWarranty(void)
 {
@@ -217,15 +303,10 @@ void main_exit(void)
 
 int main(int argc, char **argv)
 {
-	int lpt;
-        int mhz;
-	int port;
-	int speed;
 	int devno;
 	bool noabout;
-        const char *dir;
-	const char *cable_type;
-	int extended_cable;
+	bool guionly;
+	const char *dir;
 	FSFactory fs_factory;
 
 	signal(SIGSEGV, signal_handler_SIGSEGV);
@@ -241,81 +322,45 @@ int main(int argc, char **argv)
 	noabout = args->isGiven("-noabout");
 	if (!noabout) ((App *)gui)->about();
 
-	lpt     = args->getIntValue("-lpt");
-        mhz     = args->getIntValue("-mhz");
-	speed   = args->getIntValue("-speed");
 	devno   = args->getIntValue("-dev", 8);
+	guionly = args->isGiven("-guionly");
 #ifdef MSDOS
-        dir = args->getStringValue("-dir", "C:");
+	dir = args->getStringValue("-dir", "C:");
 #endif /* MSDOS */
 #ifdef LINUX
 	dir = getenv("HOME");
 	if (dir == NULL) dir = "/";
-        dir = args->getStringValue("-dir", dir);
+	dir = args->getStringValue("-dir", dir);
 #endif /* LINUX */
-#ifdef MSDOS
-	cable_type = args->getStringValue("-cable");
 
-	Cable *cable = new Cable(gui, new LPT());
-
-	port = cable->detect(lpt, cable_type);
-#endif /* MSDOS */
-
-#ifdef MSDOS
-	IO *io = NULL;
-	if (port != 0) {
-		extended_cable = 0;
-		switch (cable->get_type(port)) {
-		case CABLE_XE1541:
-			extended_cable = 1;
-			break;
-		default:
-			break;
-		}
-
-		if (!args->isGiven("-notsc") && check_tsc()) {
-			if (args->isGiven("-speed")) {
-				*debug << "* Warning: option '-speed' is ignored, use '-mhz' instead." << endl;
-			}
-			io = new IO_DOS_TSC(mhz, port, extended_cable);
+	IO     *io  = NULL;
+	Serial *ser = NULL;
+	IECBus *bus = NULL;
+	if (!guionly) {
+		if (args->isGiven("-com")) {
+			ser = open_serial();
+			if (ser != NULL) bus = new IECBus_Serial(ser);
 		} else {
-			if (args->isGiven("-mhz")) {
-				*debug << "* Warning: option '-mhz' is ignored, use '-speed' instead." << endl;
-			}
-			io = new IO_DOS(speed, port, extended_cable);
+			io = open_lpt(gui);
+			if (io != NULL) bus = new IECBus_LPT(io);
 		}
 	}
-#endif /* MSDOS */
-#ifdef LINUX
-	IO       *io   = new IO_Linux(mhz, 0x378);
-#endif /* LINUX */
 
 	*debug << "+ device number is " << devno << endl;
-	Device   *dev  = new Device(gui, &fs_factory, devno);
-        dev->chdir(dir);
-
-	IECBus   *bus  = new IECBus_LPT(io);
-	Protocol *prot = new Protocol(bus, gui, dev);
+	Device *dev = new Device(gui, &fs_factory, devno);
+	dev->chdir(dir);
 
 	((App *)gui)->newWindow(dev);
-#ifdef MSDOS
-	if ((port == 0) || (args->isGiven("-guionly"))) {
-		((App *)gui)->run();
+	if (bus != NULL) {
+		Protocol prot(bus, gui, dev);
+		prot.execute();
 	} else {
-		prot->execute();
+		((App *)gui)->run();
 	}
 
-#endif /* MSDOS */
-#ifdef LINUX
-	((App *)gui)->run();
-#endif /* LINUX */
-
-#ifdef MSDOS
-	delete cable;
-#endif /* MSDOS */
-	delete prot;
 	delete dev;
 	delete bus;
+	delete ser;
 	delete io;
 	delete args;
 	delete gui;

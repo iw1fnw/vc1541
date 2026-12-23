@@ -162,6 +162,7 @@ VPATH += misc
 SRCS = cmdline.cc \
        io.cc \
        bus_lpt.cc \
+       bus_ser.cc \
        protocol.cc
 
 # ------------------------------------------------------------
@@ -195,11 +196,13 @@ ifeq ($(PLATFORM),dos)
     SRCS       += cable.cc \
                   io_dos.cc \
                   io_dos_t.cc \
+                  ser_dos.cc \
                   lpt.cc
     LIBVFSSRCS += dev_dos.cc \
                   fs_dos.cc
 else
-    SRCS       += io_linux.cc
+    SRCS       += io_linux.cc \
+                  ser_lnx.cc
     LIBVFSSRCS += dev_unx.cc \
                   fs_unix.cc
 endif

@@ -74,7 +74,7 @@ For build prerequisites, configuration options and installation instructions, pl
 Additional documentation is maintained alongside the source code.
 
 - [Installation and build instructions](INSTALL.md)
-- [Original VC1541 documentation](docs/README-legacy.md)
+- [Original VC1541 documentation](legacy/README.md)
 - [Change history](CHANGELOG.md)
 - [XE1541 cable information](x1541.txt)
 

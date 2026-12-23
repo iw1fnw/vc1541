@@ -33,9 +33,8 @@
 /* #define HAVE_TSC */
 #include "misc/profile.h"
 
-IO_Linux::IO_Linux(int mhz, word_t port,
- 		   byte_t atn, byte_t data, byte_t clock) :
-	IO(port, atn, data, clock)
+IO_Linux::IO_Linux(int mhz, word_t port, int extended_cable, byte_t atn, byte_t data, byte_t clock) :
+	IO(port, extended_cable, atn, data, clock)
 {
 	profile_value p1, p2;
         int mhz1, mhz2;

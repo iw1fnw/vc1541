@@ -122,7 +122,7 @@ calibrate(void)
 	return counter_val;
 }
 
-IO_DOS::IO_DOS(int mhz, int port, int extended_cable, byte_t atn, byte_t data, byte_t clock) :
+IO_DOS::IO_DOS(int mhz, word_t port, int extended_cable, byte_t atn, byte_t data, byte_t clock) :
 	IO(port, extended_cable, atn, data, clock)
 {
         _mhz = 0;
