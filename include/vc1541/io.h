@@ -54,10 +54,9 @@ public:
 	virtual byte_t get(byte_t bits) = 0;
 	virtual void set(byte_t bits, byte_t val) = 0;
 
-	virtual byte_t wait(byte_t bits, byte_t val) = 0;
-	virtual byte_t waitEOI(byte_t bits, byte_t val) = 0;
-	virtual void microSleep(word_t val) = 0;
-	virtual int  microSleepATN(word_t val) = 0;
+	virtual byte_t wait(byte_t bits, byte_t val, int check_atn) = 0;
+	virtual byte_t waitEOI(byte_t bits, byte_t val, int check_atn) = 0;
+	virtual int microSleep(word_t val, int check_atn = 0) = 0;
 };
 
 #endif /* __io_io_h */

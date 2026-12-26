@@ -319,7 +319,7 @@ void IECBus_Serial::startTalker(void)
 	send(arm, sizeof(arm));
 }
 
-int IECBus_Serial::put(byte_t b, int eoi, int /* check_atn */)
+void IECBus_Serial::put(byte_t b, int eoi)
 {
 	byte_t buf[4];
 	int len = 0;
@@ -333,8 +333,7 @@ int IECBus_Serial::put(byte_t b, int eoi, int /* check_atn */)
 	if (b == ESC) buf[len++] = CTL_LITERAL;
 
 	DPRINT(&b);
-	if (send(buf, len)) return 1;
-	return eoi;
+	send(buf, len);
 }
 
 void IECBus_Serial::endTalker(int sent)

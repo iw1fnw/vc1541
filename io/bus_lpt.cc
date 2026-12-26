@@ -53,7 +53,7 @@ void IECBus_LPT::atnBegin(void)
 #endif /* USE_CLI */
 	_io->set(_io->CLOCK, 0);				/* [$e86d] */
 	_io->set(_io->DATA, _io->DATA);				/* [$e870] */
-	_io->wait(_io->CLOCK, 0);				/* [$e882] */
+	_io->wait(_io->CLOCK, 0, 0);				/* [$e882] */
 	DPRINT("a");
 }
 
@@ -65,7 +65,7 @@ int IECBus_LPT::getCommand(byte_t *b)
 
 int IECBus_LPT::atnEnd(void)
 {
-	if (_io->wait(_io->ATN, 0)) return 1;			/* [$e907] */
+	if (_io->wait(_io->ATN, 0, 0)) return 1;		/* [$e907] */
 	DPRINT("A");
 	return 0;
 }
@@ -102,58 +102,54 @@ int IECBus_LPT::get(byte_t *ret, int check_atn)
 #endif /* USE_CLI */
 
 	eoi = 0;
-	if (_io->wait(CLOCK, 0)) return 0;                    	       /* [$e9d5] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;		/* [$e9d5] */
 
-	_io->set(DATA, 0);                                    	       /* [$e9d7] */
-	if (_io->wait(DATA, 0)) return 0;   /* [$ff25] (patch called from $e9dc) */
+	_io->set(DATA, 0);					/* [$e9d7] */
+	if (_io->wait(DATA, 0, check_atn)) return 0;		/* [$ff25] (patch called from $e9dc) */
 
 	/*
 	 *  check for eoi
 	 */
-	if (_io->waitEOI(CLOCK, CLOCK)) {  		                       /* [$e9ee] */
+	if (_io->waitEOI(CLOCK, CLOCK, check_atn)) {  		               /* [$e9ee] */
 		eoi = 1;
 		DPRINT("*");
 		_io->set(_io->DATA, _io->DATA);                        	       /* [$e9f2] */
-		if (check_atn) {
-			if (_io->microSleepATN(80)) return 1;                  /* [$e9f8] */
-		} else {
-			_io->microSleep(80);
-		}
+		if (_io->microSleep(80, check_atn)) return 0;                  /* [$e9f8] */
 		_io->set(_io->DATA, 0);                                        /* [$e9fa] */
-		if (_io->wait(CLOCK, CLOCK)) return 0;               /* [$ea05] */
+		if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;              /* [$ea05] */
 	}
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b = (_io->get(DATA) >> DATA_BIT);
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b |= (_io->get(DATA) >> DATA_BIT) << 1;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b |= (_io->get(DATA) >> DATA_BIT) << 2;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b |= (_io->get(DATA) >> DATA_BIT) << 3;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b |= (_io->get(DATA) >> DATA_BIT) << 4;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b |= (_io->get(DATA) >> DATA_BIT) << 5;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b |= (_io->get(DATA) >> DATA_BIT) << 6;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
-	if (_io->wait(CLOCK, 0)) return 0;                    /* [$ea13] */
+	if (_io->wait(CLOCK, 0, check_atn)) return 0;            /* [$ea13] */
 	b |= (_io->get(DATA) >> DATA_BIT) << 7;
-	if (_io->wait(CLOCK, CLOCK)) return 0;           /* [$ea22] */
+	if (_io->wait(CLOCK, CLOCK, check_atn)) return 0;        /* [$ea22] */
 
 	_io->set(DATA, DATA);                                    /* [$ea28] */
 
@@ -165,11 +161,7 @@ int IECBus_LPT::get(byte_t *ret, int check_atn)
 		_io->set(CLOCK, CLOCK);                              /* c64: [$ee0d] */
 		_io->set(DATA, DATA);                                /* c64: [$ee10] */
 	}
-	if (check_atn) {
-		if (_io->microSleepATN(100)) return 1;               /* c64: [$ee0a] */
-	} else {
-		_io->microSleep(100);
-	}
+	_io->microSleep(100);
 
 #ifdef USE_CLI
 	//asm("sti\n\t");
@@ -178,7 +170,7 @@ int IECBus_LPT::get(byte_t *ret, int check_atn)
 	return eoi;
 }
 
-int IECBus_LPT::put(byte_t b, int eoi, int check_atn)
+void IECBus_LPT::put(byte_t b, int eoi)
 {
 	int a;
 	byte_t tmp;
@@ -192,19 +184,16 @@ int IECBus_LPT::put(byte_t b, int eoi, int check_atn)
 	//asm ("cli\n\t");
 #endif /* USE_CLI */
 
+	if (_io->_timeout) return;			/* already interrupted */
+
 	DPRINT(&b);
-	_io->_timeout = 0;
-	if (check_atn) {
-		if (_io->microSleepATN(100)) return 1;
-	} else {
-		_io->microSleepATN(100);
-	}
+	if (_io->microSleep(100, 1)) return;
 
 	tmp = _io->get(_io->DATA);                               /* [$e919] */
 	_io->set(_io->CLOCK, 0);                    		 /* [$e91f] */
 
-    	if (tmp) {                     			         /* [$e923] */
-		if (_io->wait(_io->DATA, 0)) return 0;	         /* [$e92d] */
+	if (tmp) {                     			         /* [$e923] */
+		if (_io->wait(_io->DATA, 0, 1)) return;	         /* [$e92d] */
 		flag = eoi;
 		if (eoi) DPRINT("e");
 	} else {
@@ -215,27 +204,24 @@ int IECBus_LPT::put(byte_t b, int eoi, int check_atn)
 	if (flag) {
 		DPRINT("=");
 		DPRINT("2");
-		if (_io->wait(_io->DATA, 0)) return 0;		 /* [$e93f] */
-		if (_io->wait(_io->DATA, _io->DATA)) return 0;	 /* [$e949] */
+		if (_io->wait(_io->DATA, 0, 1)) return;		 /* [$e93f] */
+		if (_io->wait(_io->DATA, _io->DATA, 1)) return;	 /* [$e949] */
 	}
 
 	_io->set(_io->CLOCK, _io->CLOCK);        		 /* [$e94b] */
-	if (_io->wait(_io->DATA, 0)) return 0; 		         /* [$e956] */
+	if (_io->wait(_io->DATA, 0, 1)) return; 		 /* [$e956] */
 
 	for (a = 0;a < 8;a++) {
 
 		/*
  		 *  DELAY c64: [$ee5a]
  		 */
-		if (check_atn) {
-			if (_io->microSleepATN(70)) return 1;
-		} else {
-			_io->microSleep(70);
-		}
+		if (_io->microSleep(70, 1)) return;
 
 		if (_io->get(_io->DATA)) {
 			DPRINT("~");
-			return 1;			         /* [$e961] */
+			_io->_timeout = 1;
+			return;				         /* [$e961] */
 		}
 		if (b & (1 << a)) {
 			_io->set(_io->DATA, 0);     	         /* [$e973] */
@@ -253,19 +239,12 @@ int IECBus_LPT::put(byte_t b, int eoi, int check_atn)
 		_io->set(_io->DATA, 0);   	        /* [$e980 -> $fefb] */
 	}
 
-	if (check_atn) {
-		if (_io->microSleepATN(100)) return 1;
-	} else {
-		//_io->microSleep(100);
-	}
-
-	if (_io->wait(_io->DATA, _io->DATA)) return 0;		 /* [$e98f] */
+	_io->wait(_io->DATA, _io->DATA, 1);		 /* [$e98f] */
 
 #ifdef USE_CLI
 	//asm("sti\n\t");
 #endif
 
-	return flag;
 }
 
 void IECBus_LPT::startTalker(void)

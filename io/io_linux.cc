@@ -78,7 +78,7 @@ byte_t IO_Linux::get(byte_t /* bits */)
         return 0;
 }
 
-byte_t IO_Linux::wait(byte_t /* bits */, byte_t /* val */)
+byte_t IO_Linux::wait(byte_t /* bits */, byte_t /* val */, int /* check_atn */)
 {
 /*
 	byte_t a;
@@ -96,7 +96,7 @@ byte_t IO_Linux::wait(byte_t /* bits */, byte_t /* val */)
 	return 0;
 }
 
-byte_t IO_Linux::waitEOI(byte_t /* bits */, byte_t /* val */)
+byte_t IO_Linux::waitEOI(byte_t /* bits */, byte_t /* val */, int /* check_atn */)
 {
 /*
 	byte_t a;
@@ -111,7 +111,7 @@ byte_t IO_Linux::waitEOI(byte_t /* bits */, byte_t /* val */)
 	return 0;
 }
 
-void IO_Linux::microSleep(word_t val)
+int IO_Linux::microSleep(word_t val, int check_atn)
 {
 #ifdef HAVE_TSC
 	profile_value p1, p2;
@@ -122,22 +122,11 @@ void IO_Linux::microSleep(word_t val)
 		tsc_read(&p2);
 	} while (p1.ll > p2.ll);
 #endif /* HAVE_TSC */
-}
 
-int IO_Linux::microSleepATN(word_t val)
-{
-#ifdef HAVE_TSC
-	profile_value p1, p2;
-
-	tsc_read(&p1);
-	p1.ll += 200 * val;
-	do {
-		/*
-		 * must check for ATN here
-		 */
-		tsc_read(&p2);
-	} while (p1.ll > p2.ll);
-#endif /* HAVE_TSC */
+	if (check_atn && get(ATN)) {
+		_timeout = 1;
+		return 1;
+	}
 	return 0;
 }
 

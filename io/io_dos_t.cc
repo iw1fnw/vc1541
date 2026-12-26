@@ -138,14 +138,17 @@ IO_DOS_TSC::get(byte_t bits)
 }
 
 byte_t
-IO_DOS_TSC::wait(byte_t bits, byte_t val)
+IO_DOS_TSC::wait(byte_t bits, byte_t val, int check_atn)
 {
 	profile_value p1, p2;
+	byte_t b;
 
 	tsc_read(&p1);
 	p1.ll += _mhz * 1000000;
 	do {
-        	if (get(bits) == val) return 0;
+		b = get(bits | ATN);
+		if (check_atn && (b & ATN)) break;
+		if ((b & bits) == val) return 0;
 		tsc_read(&p2);
 	} while (p1.ll > p2.ll);
 	_timeout = 1;
@@ -153,42 +156,40 @@ IO_DOS_TSC::wait(byte_t bits, byte_t val)
 }
 
 byte_t
-IO_DOS_TSC::waitEOI(byte_t bits, byte_t val)
+IO_DOS_TSC::waitEOI(byte_t bits, byte_t val, int check_atn)
 {
 	profile_value p1, p2;
+	byte_t b;
 
 	tsc_read(&p1);
 	p1.ll += _mhz * 1000;
 	do {
-        	if (get(bits) == val) return 0;
+		b = get(bits | ATN);
+		if (check_atn && (b & ATN)) {
+			_timeout = 1;
+			return 0;
+		}
+		if ((b & bits) == val) return 0;
 		tsc_read(&p2);
 	} while (p1.ll > p2.ll);
-        return 1;
-}
-
-void
-IO_DOS_TSC::microSleep(word_t val)
-{
-	profile_value p1, p2;
-
-	tsc_read(&p1);
-	p1.ll += _mhz * val;
-	do {
-		tsc_read(&p2);
-	} while (p1.ll > p2.ll);
+	return 1;
 }
 
 int
-IO_DOS_TSC::microSleepATN(word_t val)
+IO_DOS_TSC::microSleep(word_t val, int check_atn)
 {
 	profile_value p1, p2;
 
 	tsc_read(&p1);
 	p1.ll += _mhz * val;
 	do {
-		if (get(ATN)) return 1;
 		tsc_read(&p2);
 	} while (p1.ll > p2.ll);
+
+	if (check_atn && get(ATN)) {
+		_timeout = 1;
+		return 1;
+	}
 	return 0;
 }
 

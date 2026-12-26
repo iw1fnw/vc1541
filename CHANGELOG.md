@@ -13,7 +13,7 @@ serial-to-IEC bridge and has the known issues listed below.
 - Documentation: `README.md`, `INSTALL.md`, this changelog and the to-do list (`TODO.md`).
 
 ### Changed
-- The IEC protocol is now separate from the hardware: `Protocol` uses the abstract class `IECBus`, implemented for the parallel port (`IECBus_LPT`) and for the serial port (`IECBus_Serial`). The parallel port works as before.
+- The IEC protocol is now separate from the hardware: `Protocol` uses the abstract class `IECBus`, implemented for the parallel port (`IECBus_LPT`) and for the serial port (`IECBus_Serial`).
 - On Linux the emulation now runs when `-com` is given. Without it only the user interface runs, as before.
 - `-guionly` is now effective on Linux too, and no longer accesses the parallel port on DOS.
 - `-help` now works like `-h`.
@@ -22,11 +22,19 @@ serial-to-IEC bridge and has the known issues listed below.
 - License updated from GPL version 2 or later to GPL version 3 or later. The original copyright notices are preserved.
 - The original documentation was moved to the `legacy` directory.
 
+### Fixed
+- ATN is now detected during the transfer of a byte on the parallel port, both when sending and when receiving. Before, a command byte could be stored as data, or the transfer stopped only after a timeout.
+- An interrupted SAVE no longer adds a wrong byte to the file, and the file is always closed. The part already received is kept.
+- SAVE with the name of an existing file now sets the error `63, FILE EXISTS`. As before, the file is not overwritten.
+- The error channel now reports every new error. Before, after the first reading it always answered `00, OK`.
+- `-notsc` no longer hangs during the calibration of the delay loop when compiled with DJGPP GCC 9.3.0.
+
 ### Known issues
 - The serial interface was tested only with a software simulator of the bridge and of a C64 (not included here), on Linux and on a real DOS PC. It was not yet tested with the real hardware.
 - `OPEN 2,8,2,"#"` (direct access) and commands longer than 1024 bytes write outside the program memory buffers and can crash it. Both come from the original version.
-- After the error channel has been read once, it always answers `00, OK`.
-- An interrupted SAVE can leave a wrong or incomplete file.
+- An existing file can't be replaced: `SAVE "@:NAME",8` is not supported.
+- On the parallel port, a command that interrupts a transfer can rarely be lost if the PC is slow, e.g. when closing a file.
+- On the serial interface, `GET#` on the error channel skips characters. `INPUT#` works.
 - SAVE is not supported on Linux.
 - The parallel port is not working on Linux.
 

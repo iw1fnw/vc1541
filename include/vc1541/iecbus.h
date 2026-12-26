@@ -31,8 +31,8 @@ public:
 	virtual int  atnEnd(void) = 0;				/* wait end of ATN, != 0 on timeout */
 	virtual int  atnDone(void) { return 0; }		/* ATN sequence completed, != 0 to quit */
 	virtual void releaseBus(void) = 0;			/* release DATA and CLK only */
-	virtual int  get(byte_t *b, int check_atn) = 0;		/* returns EOI */
-	virtual int  put(byte_t b, int eoi, int check_atn) = 0;
+	virtual int  get(byte_t *b, int check_atn = 1) = 0;		/* returns EOI */
+	virtual void put(byte_t b, int eoi) = 0;
 	virtual void startTalker(void) = 0;			/* turnaround; serial: ARM code */
 	virtual void endTalker(int sent) = 0;			/* serial: FE 02 if nothing sent */
 	virtual int  timeout(void) = 0;

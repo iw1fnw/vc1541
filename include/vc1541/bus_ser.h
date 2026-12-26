@@ -60,7 +60,7 @@ public:
 	virtual int  atnEnd(void);
 	virtual void releaseBus(void);
 	virtual int  get(byte_t *ret, int check_atn);
-	virtual int  put(byte_t b, int eoi, int check_atn);
+	virtual void put(byte_t b, int eoi);
 	virtual void startTalker(void);
 	virtual void endTalker(int sent);
 	virtual int  timeout(void);

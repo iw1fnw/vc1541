@@ -43,15 +43,15 @@ Protocol::Protocol(IECBus *bus, GUI *gui, Device *dev)
 	MODE();		// Set video mode for debug messages
 }
 
-int Protocol::getIEC(byte_t *ret, int check_atn)
+int Protocol::getIEC(byte_t *ret)
 {
-	return _bus->get(ret, check_atn);
+	return _bus->get(ret);
 }
 
-int Protocol::putIEC(byte_t b, int eoi, int check_atn)
+void Protocol::putIEC(byte_t b, int eoi)
 {
 	_sent = 1;
-	return _bus->put(b, eoi, check_atn);
+	_bus->put(b, eoi);
 }
 
 void Protocol::sendDirLine(word_t *addr, DirectoryEntry *de)
@@ -80,7 +80,7 @@ void Protocol::sendDirLine(word_t *addr, DirectoryEntry *de)
 	if (_bus->timeout()) return;
 	for (a = 0;a < len;a++)	     putIEC(name[a]);
 	if (_bus->timeout()) return;
-	for (a = 0;a < 18 - len;a++) putIEC(' ', 0);
+	for (a = 0;a < 18 - len;a++) putIEC(' ');
 	if (_bus->timeout()) return;
 	for (a = 0;a < 5;a++)	     putIEC(type[a]);
 	putIEC(0x00);
@@ -196,7 +196,6 @@ void Protocol::sendFile(File *file)
 
 void Protocol::receiveFile(Device *dev, char *name)
 {
-	int a;
 	int eoi;
 	byte_t b;
 	File *f;
@@ -211,21 +210,21 @@ void Protocol::receiveFile(Device *dev, char *name)
 
 	if (!f->ok()) {
 		*debug << "Protocol::receiveFile(): can't write file!" << endl;
+		if (f->is_regular()) dev->error("63, FILE EXISTS,00,00");
 		delete f;
 		return;
 	}
 
-	a = 0;
 	do {
 		if (_bus->atnAsserted()) {
 			DPRINT("*");
 			DPRINT("A");
 			DPRINT("*");
-			return;
+			break;
 		}
 		eoi = getIEC(&b);
-		f->putc(b);
 		if (_bus->timeout()) break;
+		f->putc(b);
 	} while (!eoi);
 
 	delete f;
@@ -288,8 +287,8 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 				return;
 			}
 			eoi = getIEC(&b);
+			if (_bus->timeout()) return;
 			command[a++] = b;
-			if (_bus->timeout()) break;
 		} while (!eoi);
 		command[a] = '\0';
 
@@ -313,25 +312,19 @@ void Protocol::handleTALK(Device *dev, int sec_addr, char *s)
 	File *f;
 	char c;
 	ChannelState ch_state;
-	static int set_error = 0;
 
 	switch (sec_addr) {
 	case 15:
 		*debug << "Protocol::handleTALK(): command channel" << endl;
 
-		if (set_error) {
-			set_error = 0;
-			dev->error("00, OK,00,00");
-		}
-
 		while ((c = dev->error_char()) != '\0') {
-			if (putIEC(c, 0, 1)) return;
+			putIEC(c);
 			if (_bus->timeout()) return;
 			dev->error_next();
 		}
-		if (putIEC(0x0d, 0, 1)) return; /* no eoi here! */
-		dev->error_next();
-		set_error = 1;
+		putIEC(0x0d);			/* no eoi here! */
+		if (_bus->timeout()) return;	/* ATN or timeout: not sent */
+		dev->error("00, OK,00,00");
 		break;
 	default:
 		ch_state = dev->get_channel_state(sec_addr);
@@ -339,7 +332,7 @@ void Protocol::handleTALK(Device *dev, int sec_addr, char *s)
 		case CHANNEL_DIRECT_ACCESS:
 			while (1) {
 				c = dev->channel_char(sec_addr);
-				if (putIEC(c, 0, 1)) return;
+				putIEC(c);
 				if (_bus->timeout()) return;
 				dev->channel_next(sec_addr);
 			}
@@ -416,8 +409,8 @@ void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
 			return;
 		}
 		eoi = getIEC(&b);
-		iobuf[a++] = b;
 		if (_bus->timeout()) break;
+		iobuf[a++] = b;
 	} while (!eoi);
 	iobuf[a] = '\0';
 

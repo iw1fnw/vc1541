@@ -39,8 +39,8 @@ private:
 	Device *_dev;
 #endif
 protected:
-	int  getIEC(byte_t *ret, int check_atn = 0);
-	int  putIEC(byte_t b, int eoi = 0, int check_atn = 0);
+	int  getIEC(byte_t *ret);
+	void putIEC(byte_t b, int eoi = 0);
 	void putFL(byte_t val);
 	void sendFile(File *file);
 	void receiveFile(Device *dev, char *name);

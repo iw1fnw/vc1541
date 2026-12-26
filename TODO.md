@@ -4,12 +4,11 @@ Open points on the PC side, to be closed before the first official release.
 The points on the PIC firmware are in a [separate list](#pic-firmware-asm) at the end.
 
 Nothing here is decided yet: the solutions are proposals to be considered.
-References are to function names, as line numbers change.
+References are to function names, as line numbers change. Closed points are
+removed and their numbers are not used again.
 
 | # | Point | Type | Platform | Effort |
 |---|-------|------|----------|--------|
-| [1](#1-interrupted-save) | Interrupted SAVE | Bug | DOS, Linux | Small |
-| [2](#2-error-channel-always-ok) | Error channel always `00, OK` | Bug | DOS, Linux | Small |
 | [3](#3-save-on-linux) | SAVE on Linux | Missing feature | Linux | Medium |
 | [4](#4-lptcom-selection) | LPT/COM selection | Improvement, to be decided | DOS | Medium |
 | [5](#5-dprint-debug-messages) | `DPRINT` debug messages | Clean-up, to be decided | DOS, Linux | Medium |
@@ -18,53 +17,7 @@ References are to function names, as line numbers change.
 | [8](#8-memory-errors-in-the-protocol) | Memory errors in the protocol | Bug | DOS, Linux | Small |
 | [9](#9-points-left-open-by-the-original-author) | Points left open by the original author | Various | DOS, Linux | To be selected |
 | [10](#10-read-error-in-the-debug-window) | Read error in the debug window | Bug | DOS, Linux | Small |
-
-## 1. Interrupted SAVE
-
-**Where:** `Protocol::receiveFile()` in `io/protocol.cc`
-
-**Problem:** there are two defects when a SAVE doesn't end normally.
-
-- The byte is written before `timeout()` is checked. If `getIEC()` fails, a
-  byte that was never received is added to the file.
-- If ATN is asserted, the function returns without `delete f`. The file is
-  never closed, so its last part may not reach the disk, and memory is lost.
-
-**Proposal:** check `timeout()` before `putc()`, and leave the loop with `break`
-instead of `return` when ATN is asserted:
-
-``` cpp
-eoi = getIEC(&b);
-if (_bus->timeout()) break;
-f->putc(b);
-```
-
-**To decide:** whether an incomplete file is kept (as now) or deleted.
-
-**Test:** interrupt a SAVE and compare the file with the bytes sent.
-
-## 2. Error channel always OK
-
-**Where:** `Protocol::handleTALK()`, secondary address 15, in `io/protocol.cc`
-
-**Problem:** after the message has been sent, the static flag `set_error` is set,
-and the *next* read replaces the message with `00, OK`. A new error that occurs
-in between is replaced too. After the first read, the C64 never sees an error
-again.
-
-**Proposal:** remove `set_error` and reset the message immediately after it has
-been read completely, where the flag is set now:
-
-``` cpp
-if (putIEC(0x0d, 0, 1)) return; /* no eoi here! */
-dev->error("00, OK,00,00");
-```
-
-`Device::error()` also moves the pointer back to the start, so `error_next()` is
-no longer needed there.
-
-**Test:** read the channel, load a file that doesn't exist, read the channel
-again: it must answer `62, FILE NOT FOUND`.
+| [11](#11-late-answer-to-atn-on-the-parallel-port) | Late answer to ATN on the parallel port | Bug, rare | DOS | Small |
 
 ## 3. SAVE on Linux
 
@@ -82,8 +35,9 @@ first, then read-only; `open_write()` creates the file.
 
 **To decide:**
 
-- Existing files: `File_WR` overwrites them without any message, on DOS too. A
-  real 1541 answers `63, FILE EXISTS`, unless the name starts with `@:`.
+- Replacing a file: an existing file is never overwritten, and the error channel
+  answers `63, FILE EXISTS`. A real 1541 replaces it if the name starts with
+  `@:`, which isn't supported, on DOS either.
 - Names: Linux is case sensitive, and the C64 name can contain characters such
   as `/`, which must not be used as a path.
 - Opening files read/write by default: necessary for D64 images, but a load
@@ -290,10 +244,30 @@ must be no error from `addStr()`. The checker then stops at the first wrong
 `delete` of point 7: until they are corrected, start the program with
 `ASAN_OPTIONS=alloc_dealloc_mismatch=0`.
 
+## 11. Late answer to ATN on the parallel port
+
+**Where:** `Protocol::execute()`, `IECBus_LPT::endTalker()` and the functions
+`wait()`, `waitEOI()` and `microSleep()` of `IO_DOS` and `IO_DOS_TSC`
+
+**Problem:** when the C64 interrupts a transfer with ATN, the bus is released
+before ATN is answered. If the program needs more than about 1 ms to get back to
+`execute()`, e.g. to close a file on a slow disk, the C64 doesn't find the device
+(ST = 128) or starts to send too early (ST = 3).
+
+Seen once with a real C64 (ST = 3 when a SAVE was interrupted) and not again in
+the following runs. In a simulation it happens each time the file needs more than
+1 ms to be closed.
+
+**Proposal:** pull DATA low as soon as ATN is detected, and don't release the bus
+until the command has been handled.
+
+**Test:** interrupt a SAVE with UNLISTEN several times, also with `-notsc`, and
+check ST. The file must not exist already, or ST = 128 is normal.
+
 ## Suggested order
 
-1. Points 1, 2, 8 and 10: small. The first three affect the C64 user, the last
-   one is necessary to use the memory checker.
+1. Points 8 and 10: small. The first affects the C64 user, the second is
+   necessary to use the memory checker.
 2. Point 7, first group.
 3. Point 3.
 4. Points 4 and 5, after the decision.
@@ -301,12 +275,18 @@ must be no error from `addStr()`. The checker then stops at the first wrong
 6. Point 9: choose what is useful, most of it can wait until after the release.
 7. Point 6, just before the release.
 
+Point 11 only if the error appears again.
+
 ## PIC firmware (ASM)
 
 To be done when the hardware is available. Names are labels in the firmware.
 
 **Necessary:**
 
+- **CLK held low after ATN** (`AbortATN`): if ATN arrives while a bit is being
+  sent, the ISR releases CLK, but `TxB_Loop` takes it low again before it checks
+  `ATN_EVT`. `RxS_W1` then waits forever for a line held by the PIC itself. Add
+  `bcf CLK_OUT` in `AbortATN`.
 - **ESC after ESC** (`URP_Ctrl`): a second `0xFE` must start a new sequence, as
   the first one was cut. If the byte is `0xFE`, return and keep `ESC_P` set.
   **The PC code already relies on this:** it no longer sends a 0 before ARM and
