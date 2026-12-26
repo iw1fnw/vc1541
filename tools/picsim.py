@@ -495,13 +495,18 @@ def run_test(c64):
     got = (b'', 'nodata')
     if not old:
         c64.save(b'SIMSAV', data)
-        got = c64.load(b'SIMSAV')
+        got = first = c64.load(b'SIMSAV')
+        if got[1] == 'nodata':
+            # VC1541 reads the directory again only when the bus is idle
+            spin(2)
+            got = c64.load(b'SIMSAV')
     if old:
         print('-      save skipped: delete %s first' % ' and '.join(old))
     elif got[1] == 'nodata':
         print('-      save skipped: VC1541 can not write in this directory')
     else:
         check('save', got == (data, 'eoi'), got)
+        known('load immediately after a save', first == got, first[1])
         # The file exists now: it must not change
         c64.save(b'SIMSAV', b'\x01\x08X')
         text = c64.status()[0]
@@ -517,6 +522,7 @@ def run_test(c64):
         spin(0.3)                       # VC1541 is now waiting for a byte
         c64.unlisten()
         c64.close(1)
+        spin(2)                         # as above, for the directory
         got = c64.load(b'SIMCUT')
         check('interrupted save', got == (data, 'eoi'), got)
 

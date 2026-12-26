@@ -18,6 +18,7 @@ removed and their numbers are not used again.
 | [9](#9-points-left-open-by-the-original-author) | Points left open by the original author | Various | DOS, Linux | To be selected |
 | [10](#10-read-error-in-the-debug-window) | Read error in the debug window | Bug | DOS, Linux | Small |
 | [11](#11-late-answer-to-atn-on-the-parallel-port) | Late answer to ATN on the parallel port | Bug, rare | DOS | Small |
+| [12](#12-file-not-found-immediately-after-a-save) | File not found immediately after a SAVE | Bug, rare | DOS | Small |
 
 ## 3. SAVE on Linux
 
@@ -263,10 +264,29 @@ until the command has been handled.
 **Test:** interrupt a SAVE with UNLISTEN several times, also with `-notsc`, and
 check ST. The file must not exist already, or ST = 128 is normal.
 
+## 12. File not found immediately after a SAVE
+
+**Where:** `Protocol::execute()` and `Protocol::handleTALK()` in `io/protocol.cc`
+
+**Problem:** the directory is kept in memory. After a SAVE it is read again by
+`execute()`, but only when no ATN is waiting. If the next command is already
+there, a LOAD of the file just saved gives `62, FILE NOT FOUND`.
+
+It is unlikely with a real C64, as there is normally a pause after a SAVE. It was
+found with a simulation of the serial interface that sends the commands without
+pauses. It comes from the original version.
+
+**Proposal:** move the lines that delete `_deferred_delete` and handle `_update`
+from `execute()` to a new function, e.g. `updateDir()`, and call it also in
+`handleTALK()` before a file or the directory is opened. The C64 waits there with
+no time limit, as the PC holds CLOCK low.
+
+**Test:** SAVE a file and LOAD it without any pause, e.g. with the simulator.
+
 ## Suggested order
 
-1. Points 8 and 10: small. The first affects the C64 user, the second is
-   necessary to use the memory checker.
+1. Points 8, 10 and 12: small. The first and the last affect the C64 user, the
+   second is necessary to use the memory checker.
 2. Point 7, first group.
 3. Point 3.
 4. Points 4 and 5, after the decision.
