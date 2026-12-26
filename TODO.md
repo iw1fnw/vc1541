@@ -112,10 +112,9 @@ After removing them, the LPT transfers must be tested again with a real C64.
 - `main.cc`, `showWarranty()`: refers to the file `COPYING`, now `LICENSE`.
 - `main.cc`, `showCredits()`: align with the list in `README.md`.
 - `App::about()` in `gui/gui.cc`: add the new copyright and the project address.
-- `iecinfo.cc`: has no copyright notice and isn't built by the makefile. Decide
-  whether to keep it, or move it to `legacy`.
 - `CHANGELOG.md`: complete the "Unreleased" section.
 - `README.md` and `INSTALL.md`: describe `-com` and the serial interface.
+- `tools/iecinfo.cc`: has no copyright notice.
 - Choose the number of the new version.
 
 The original notices of Torsten Paul and Wolfgang Moser must remain.
@@ -209,7 +208,7 @@ Comments (`FIXME` and similar) and limits declared in `legacy/readme` and
 
 - `fs_zip.cc`: file types are compared as strings, symbolic types would be better.
 - Old code in comments or `#if 0`: `handleLISTEN()`, `handleFASTLOAD()`,
-  `cable.cc`, `fs_lnx.cc`, `thread.cc`, `iecinfo.cc`.
+  `cable.cc`, `fs_lnx.cc`, `thread.cc`, `tools/iecinfo.cc`.
 
 **Limits declared in the documentation:**
 

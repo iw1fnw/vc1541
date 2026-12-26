@@ -10,6 +10,8 @@
 #include <unistd.h>
 #include <string.h>
 
+#include <iomanip>
+
 #include <grx20.h>
 
 #include "misc/pcx.h"

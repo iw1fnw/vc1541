@@ -20,7 +20,7 @@ void mainloop(void)
 	char buf[100];
 	FSFactory fs_factory;
 
-	Device *dev = new Device(&fs_factory, 8);
+	Device *dev = new Device(NULL, &fs_factory, 8);
 
 	while (1) {
 		cout << "--- current path is: " << dev->path() << endl;

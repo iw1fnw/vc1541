@@ -120,17 +120,11 @@ git clone https://github.com/set-soft/tvision.git
 When building inside DOSBox, the Turbo Vision configuration script may
 attempt to use `allegro-config`, which is not required for this build.
 
-To avoid problems, create a file named `allegro-config` inside:
+To avoid problems, copy the file [allegro-config](tools/allegro-config),
+provided in the `tools` directory of VC1541, to:
 
 ``` text
 C:\DJGPP\BIN
-```
-
-with the following contents:
-
-``` sh
-#!/bin/sh
-exit 1
 ```
 
 This workaround prevents the configuration script from detecting

@@ -76,6 +76,7 @@ Additional documentation is maintained alongside the source code.
 - [Installation and build instructions](INSTALL.md)
 - [Original VC1541 documentation](legacy/README.md)
 - [Change history](CHANGELOG.md)
+- [Test programs and other tools](tools/README.md)
 - [XE1541 cable information](x1541.txt)
 
 ## Project history and acknowledgements
