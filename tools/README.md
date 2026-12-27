@@ -61,26 +61,26 @@ the recording. The signals are then shown on the screen: F1 displays the keys.
 | `-print` | Text output only, no graphics |
 | `-h` | Help |
 
-It works only on DOS, on a Pentium or later, and needs the GRX 2.x graphics
-library for DJGPP, which must be installed first.
+It works only on DOS, on a Pentium or later, and needs the
+[GRX](https://grx.gnu.de/) 2.x graphics library for DJGPP, which must be
+installed first. It has been tested with GRX 2.4.9.
 
-Build it under DOS, in the DJGPP `bash` shell, as the command is too long for the
-DOS prompt. Type `bash` in the main directory of VC1541, then:
+Build it from the DOS prompt, in the main directory of VC1541:
 
 ``` bash
-gpp -DMSDOS -Iinclude -Os -s -fno-rtti -fno-exceptions -o iecinfo.exe \
-    tools/iecinfo.cc misc/cmdline.cc misc/debug.cc misc/pcx.cc misc/util.cc \
-    io/lptdetct.cc -lgrx20
+make iecinfo
 ```
 
-If GRX isn't installed in the DJGPP directories, add its location with
-`-I/path/include` and `-L/path/lib`. Type `exit` to go back to the DOS prompt.
+This creates `iecinfo.exe` in the main directory. The makefile looks for GRX in
+`/grx249/include/` and `/grx249/lib/dj2/`. If it is installed elsewhere, give its
+location:
 
-The shell is needed only for the build: `iecinfo.exe` runs from the normal DOS
-prompt. Use a real PC, preferably in plain DOS: Windows can interrupt the
-program while it records, and some changes of the signals would be lost.
+``` bash
+make iecinfo GRXINC=/path/include GRXLIB=/path/lib
+```
 
-**Note:** the build with DJGPP and GRX was not tested yet.
+Use a real PC, preferably in plain DOS: Windows can interrupt the program while
+it records, and some changes of the signals would be lost.
 
 ## allegro-config
 

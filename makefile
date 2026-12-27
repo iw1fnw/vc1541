@@ -6,6 +6,7 @@
 #   make                  Release build
 #   make MODE=debug       Debug build
 #   make test             Build and run the test program
+#   make iecinfo          Build only tools/iecinfo.cc (DOS, needs GRX)
 #   make VERBOSE=         Show the full command lines
 #   make clean            Remove object files
 #   make cleanall         Remove object files and executables
@@ -16,6 +17,8 @@
 #   TVISION               magiblot (linux default) or setsoft (dos default)
 #   LIBTVDIR              tvision source/install directory
 #   LIBTV                 tvision library archive
+#   GRXINC                GRX include directory (only for iecinfo)
+#   GRXLIB                GRX library directory (only for iecinfo)
 #   SANITIZE              Linux only, e.g. SANITIZE=address
 #                         (use it with MODE=debug, release is stripped)
 #   CPPFLAGS CXXFLAGS     Extra flags, appended to the built-in ones
@@ -100,6 +103,13 @@ endif
 #   make LIBTV=/path/to/library.a
 
 # ------------------------------------------------------------
+# GRX configuration (used only by iecinfo)
+# ------------------------------------------------------------
+
+GRXINC ?= /grx249/include/
+GRXLIB ?= /grx249/lib/dj2/
+
+# ------------------------------------------------------------
 # Compiler and linker flags
 # ------------------------------------------------------------
 
@@ -154,6 +164,7 @@ VPATH += libvfs
 VPATH += io
 VPATH += gui
 VPATH += misc
+VPATH += tools
 
 # ------------------------------------------------------------
 # Common sources
@@ -228,6 +239,17 @@ INITSRCS = exithook.cc
 TESTSRCS = test.cc
 
 # ------------------------------------------------------------
+# iecinfo (IEC bus monitor, DOS only)
+# ------------------------------------------------------------
+
+IECINFOSRCS = iecinfo.cc \
+              cmdline.cc \
+              debug.cc \
+              pcx.cc \
+              util.cc \
+              lptdetct.cc
+
+# ------------------------------------------------------------
 # Executables
 # ------------------------------------------------------------
 
@@ -236,6 +258,8 @@ TESTSRCS = test.cc
 DEST = vc1541_2$(EXEEXT)
 # The test program is built in the object directory: use make test
 TEST = $(OBJDIR)/t$(EXEEXT)
+# Not built by default: use make iecinfo
+IECINFO = iecinfo.exe
 
 # ------------------------------------------------------------
 # Object files
@@ -246,18 +270,20 @@ LIBVFSOBJS = $(LIBVFSSRCS:%.cc=$(OBJDIR)/%.o)
 DESTOBJS   = $(DESTSRCS:%.cc=$(OBJDIR)/%.o)
 INITOBJS   = $(INITSRCS:%.cc=$(OBJDIR)/%.o)
 TESTOBJS   = $(TESTSRCS:%.cc=$(OBJDIR)/%.o)
+IECINFOOBJS = $(IECINFOSRCS:%.cc=$(OBJDIR)/%.o)
 
 DEPS = $(OBJS:.o=.d) \
        $(LIBVFSOBJS:.o=.d) \
        $(DESTOBJS:.o=.d) \
        $(INITOBJS:.o=.d) \
-       $(TESTOBJS:.o=.d)
+       $(TESTOBJS:.o=.d) \
+       $(IECINFOOBJS:.o=.d)
 
 # ------------------------------------------------------------
 # Build targets
 # ------------------------------------------------------------
 
-.PHONY: all test clean cleanall
+.PHONY: all test iecinfo clean cleanall
 
 all: $(DEST)
 
@@ -281,6 +307,23 @@ $(TEST): $(STAMP) $(TESTOBJS) $(LIBVFSOBJS)
 $(DEST): $(STAMP) $(OBJS) $(DESTOBJS) $(LIBVFSOBJS) $(INITOBJS) $(LIBTV)
 	@echo "** linking $@..."
 	$(VERBOSE)$(CXX) $(ALL_LDFLAGS) -o $@ $(DESTOBJS) $(OBJS) $(LIBVFSOBJS) $(ALL_LDLIBS) $(INITOBJS)
+	@echo "## done."
+
+# iecinfo uses GRX instead of Turbo Vision. The GRX headers are needed
+# only by the two files below, the other objects are shared with VC1541.
+
+ifeq ($(PLATFORM),dos)
+iecinfo: $(IECINFO)
+else
+iecinfo:
+	@echo "iecinfo can be built only on DOS"; exit 1
+endif
+
+$(OBJDIR)/iecinfo.o $(OBJDIR)/pcx.o: PLAT_CPPFLAGS += -I$(GRXINC)
+
+$(IECINFO): $(STAMP) $(IECINFOOBJS)
+	@echo "** linking $@..."
+	$(VERBOSE)$(CXX) $(ALL_LDFLAGS) -L$(GRXLIB) -o $@ $(IECINFOOBJS) -lgrx20 $(LDLIBS)
 	@echo "## done."
 
 # Only the stamp of the current MODE/PLATFORM survives: switching
@@ -316,4 +359,4 @@ clean:
 	$(VERBOSE)rm -rf obj
 
 cleanall: clean
-	$(VERBOSE)rm -f $(DEST)
+	$(VERBOSE)rm -f $(DEST) $(IECINFO)

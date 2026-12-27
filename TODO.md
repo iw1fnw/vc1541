@@ -115,7 +115,6 @@ After removing them, the LPT transfers must be tested again with a real C64.
 - `App::about()` in `gui/gui.cc`: add the new copyright and the project address.
 - `CHANGELOG.md`: complete the "Unreleased" section.
 - `README.md` and `INSTALL.md`: describe `-com` and the serial interface.
-- `tools/iecinfo.cc`: has no copyright notice.
 - Choose the number of the new version.
 
 The original notices of Torsten Paul and Wolfgang Moser must remain.

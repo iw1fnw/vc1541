@@ -22,7 +22,7 @@ serial-to-IEC bridge and has the known issues listed below.
 - New unified makefile for DOS and Linux, with platform detection, release and debug builds, and a choice of the Turbo Vision library (Set-Soft or Magiblot).
 - License updated from GPL version 2 or later to GPL version 3 or later. The original copyright notices are preserved.
 - The original documentation was moved to the `legacy` directory.
-- `iecinfo.cc`, the original program that records and shows the IEC bus signals, was moved to the `tools` directory. It is not built by the makefile.
+- `iecinfo.cc`, the original program that records and shows the IEC bus signals, was moved to the `tools` directory. It is built separately with `make iecinfo`, on DOS only, and needs the GRX library.
 
 ### Fixed
 - ATN is now detected during the transfer of a byte on the parallel port, both when sending and when receiving. Before, a command byte could be stored as data, or the transfer stopped only after a timeout.
@@ -31,6 +31,7 @@ serial-to-IEC bridge and has the known issues listed below.
 - The error channel now reports every new error. Before, after the first reading it always answered `00, OK`.
 - `-notsc` no longer hangs during the calibration of the delay loop when compiled with DJGPP GCC 9.3.0.
 - `make test` compiles again: the test program for the file access was not updated for a change in the original version.
+- `iecinfo` no longer reads past the end of the recorded data in graphic mode. Before, it could crash after a short recording.
 
 ### Known issues
 - The serial interface was tested only with a software simulator of the bridge and of a C64 (`tools/picsim.py`), on Linux and on a real DOS PC. It was not yet tested with the real hardware.

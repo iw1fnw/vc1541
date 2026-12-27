@@ -1,3 +1,23 @@
+/*
+ *  VC1541 - Commodore 1541 Emulator
+ *
+ *  Original version:
+ *  Copyright (C) 1997 Torsten Paul
+ *
+ *  Modifications and maintenance:
+ *  Copyright (C) 2026 Alberto Busso
+ *
+ *  This file is part of VC1541, the Commodore Floppy 1541 Emulator.
+ *
+ *  VC1541 is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License, version 3
+ *  or (at your option) any later version.
+ *
+ *  See the LICENSE file for details.
+ *
+ *  Modified from the original version in 2026.
+ */
+
 #ifdef DJGPP
 #include <pc.h>
 #endif /* DJGPP */
@@ -254,6 +274,7 @@ void readPort(int port)
                 port_val[_idx] = val = v;
                 tsc_read(&tsc_val[_idx]);
         }
+        _idx--; // buffer full: _idx is the last valid sample, as above
 
         tsc_val[0].ll = tsc_val[1].ll - _mhz * 50;
 }
@@ -486,7 +507,7 @@ void display(void)
 		a = 0;
                 x0 = 0;
 
-                while (start > tsc_val[a + 1].ll) a++;
+                while ((a < _idx) && (start > tsc_val[a + 1].ll)) a++;
 
 		atn0   = (port_val[a] & ATN)   != 0;
 	        data0  = (port_val[a] & DATA)  != 0;
@@ -494,7 +515,7 @@ void display(void)
 
                 x1 = (tsc_val[a + 1].ll - start) / scale;
 
-	        while (x1 < GrScreenX()) {
+	        while ((a < _idx) && (x1 < GrScreenX())) {
                 	if (kbhit()) break;
 
                         if ((move_marker == 1) && (marker_x < x1)) {
@@ -691,7 +712,7 @@ int main(int argc, char **argv)
 
 	detectProcessorSpeed(mhz);
 
-        tsc_val  = (profile_value *)malloc(BUFFER_SIZE * sizeof(profile_value));
+        tsc_val  = (profile_value *)malloc((BUFFER_SIZE + 1) * sizeof(profile_value));
         port_val = (unsigned char *)malloc(BUFFER_SIZE * sizeof(*port_val));
 
 #if 0
