@@ -36,8 +36,6 @@ VC1541 doesn't write a file that exists already. A "known" result is a point
 still open in the to-do list, it isn't counted as a failure.
 
 Not simulated: bus lines and timing, serial errors, the PIC code itself.
-Two changes still to be made in iec_bridge.asm 0.1 are considered done: the
-lost EOI (last byte 0xFE) and the new sequence started by ESC after ESC.
 """
 
 import argparse
@@ -55,7 +53,7 @@ import time
 import tty
 
 BAUD     = 38400        # as in iec_bridge.asm
-FIFO_HI  = 48           # CTS is deasserted from this number of bytes
+FIFO_HI  = 40           # CTS is deasserted from this number of bytes
 WAIT_PC  = 5.0          # s, no answer from VC1541
 
 ESC = 0xFE

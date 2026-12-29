@@ -299,31 +299,6 @@ Point 11 only if the error appears again.
 
 To be done when the hardware is available. Names are labels in the firmware.
 
-**Necessary:**
-
-- **CLK held low after ATN** (`AbortATN`): if ATN arrives while a bit is being
-  sent, the ISR releases CLK, but `TxB_Loop` takes it low again before it checks
-  `ATN_EVT`. `RxS_W1` then waits forever for a line held by the PIC itself. Add
-  `bcf CLK_OUT` in `AbortATN`.
-- **ESC after ESC** (`URP_Ctrl`): a second `0xFE` must start a new sequence, as
-  the first one was cut. If the byte is `0xFE`, return and keep `ESC_P` set.
-  **The PC code already relies on this:** it no longer sends a 0 before ARM and
-  "set device number". Without this change an ARM can be lost and the C64 hangs.
-  Add the rule to the protocol description too.
-- **Lost EOI when the last byte is `0xFE`** (`URP_Ctrl`, code 0): `NEXTEOI` isn't
-  checked, so the C64 never sees the end of the file. If it is set, clear it and
-  push `0xFE`, `0x00`, `0xFE` instead of `0xFE`, `0xFE`.
-- **Lower `FIFO_HI` from 48 to 40:** a PC can still send up to 17 bytes after CTS
-  is released (16 in the UART FIFO and one in transmission), and 48 + 17 is more
-  than the 64 available.
-
-**Simplification:**
-
-- **Remove TALK without a secondary address** (`AftB_Rel`): remove the `TALK_F`
-  test and its `goto StTurnaround`. The `TURN_DLV` test at the end of
-  `StTurnaround` is then not necessary, only the `goto RxF_Deliver`. The flag must
-  remain, as it is used after the byte has been delivered.
-
 **To be decided:**
 
 - **Bytes not read by the C64:** at ATN, the bytes still in the FIFO are lost, so
@@ -332,11 +307,28 @@ To be done when the hardware is available. Names are labels in the firmware.
   1), and the PIC then sends `0xFE 0x03` each time the C64 has taken a byte.
   `IECBus_Serial::put()` waits for it. The PC code must be changed too.
 
+**Robustness:**
+
+- **False EOI with other drives on the bus** (`RxS_W1`): after releasing DATA, wait
+  until `DATA_IN` is high, with the ATN check, before starting the EOI time-out. A
+  slower drive can still hold DATA low. The LPT code already does this.
+- **False acknowledge** (`TxF_W1`): `DATA_IN` is read about 1 us after DATA is
+  released. If the last bit was 0, the line may still be rising. Add a `DLY_5US`
+  delay before the loop.
+- **"Set device number" cut by ATN** (`FlushFifo`): if ATN arrives between the two
+  bytes of the command, `bcf ESC_P` makes the PIC lose it. The line is probably not
+  necessary, as `0xFE` always starts a new sequence.
+- **ATN released without a command** (`RxS_W1`, `RxS_W2`), e.g. a glitch when the C64
+  is switched on: the PIC stays there until the next ATN, so bus RESET and device
+  number changes wait too.
+
 **Minor:**
 
+- `TxB_Loop`: review the structure, for a possible optimisation.
+- `StAfterByte`, `AftB_Rel`: review how ATN and CLK are checked after the byte has
+  been sent to the PC.
 - `StTxReady`: the `skpz` after `movwf TXBYTE` works only because `FifoPop` ends
   with a `movf` that sets Z. Add a comment, or test the value.
-- `RxF_Talk_Untalk`: `bcf TALK_F` is redundant, as the ISR already clears it.
 - `Turn_W0`: the two lines of the `ATN_EVT` check in comments can be removed.
 - Check the timing constants (`DLY_*`, `EOI_LOOPS`, `FRAME_LOOPS`) with the
   hardware and a real C64.
