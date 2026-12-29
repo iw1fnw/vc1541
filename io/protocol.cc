@@ -589,10 +589,6 @@ void Protocol::handleATN(void)
 	static char iobuf[4096]; /* fixme: */
 	byte_t mode, sec_addr;
 
-	_bus->clearTimeout();
-
-	_bus->atnBegin();
-
 	_bus->getCommand(&b);	  					     /* get device number */
 	if (_bus->timeout()) return;
 
@@ -712,6 +708,8 @@ void Protocol::execute(void)
 		}
 		if (_bus->atnAsserted()) {
 			first = 1;
+			_bus->clearTimeout();
+			_bus->atnBegin();
 			handleATN();
 			if (_bus->atnDone()) break;
 			continue;
