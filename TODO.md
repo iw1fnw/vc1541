@@ -310,7 +310,9 @@ only the reading of a sector with `U1` is supported:
 
 - Writing: `handleLISTEN()` ignores the data, and no error is set.
 - Reading: `handleTALK()` opens the file again each time, so every `GET#` or
-  `INPUT#` starts from the first byte.
+  `INPUT#` starts from the first byte. The same happens with the directory
+  (`OPEN 1,8,0,"$"`), and with files opened on address 0. LOAD works because it
+  reads everything with one TALK.
 - Only the name of the last OPEN is kept, so two files can't be used together.
 
 **Possible functions:**
@@ -318,6 +320,7 @@ only the reading of a sector with `U1` is supported:
 | Function | Example | Needs |
 |----------|---------|-------|
 | Read a file in steps | `OPEN 2,8,2,"DATA,S,R"`, `GET#2`, `INPUT#2` | File and position kept for each channel |
+| Read the directory in steps | `OPEN 1,8,0,"$"`, `GET#1` | As above, with the listing as a `File` |
 | Write a file | `OPEN 2,8,2,"DATA,S,W"`, `PRINT#2` | As above, and SAVE on Linux (point 3) |
 | Append to a file | `OPEN 2,8,2,"DATA,S,A"` | As above, and a new open mode |
 | Write a sector | `PRINT#2` on a `#` channel, `U2`, `B-P` | New commands in `handle_command()` |
@@ -326,12 +329,43 @@ only the reading of a sector with `U1` is supported:
 **Common base:** each channel keeps its own state (file, position, mode) from OPEN to
 CLOSE. The state `CHANNEL_OPEN` in `device.h` exists already, but isn't used.
 
+**Approach for reading (files and directory):** the C64 sends TALK and UNTALK for each
+`GET#` or `INPUT#` statement, and decides how many bytes to take each time. The PC must
+continue from where it stopped, on address 0 too:
+
+- OPEN: store the name for that address, and forget what was open there before.
+- First TALK: open the file, or create the listing if the name starts with `$`. Not at
+  OPEN, as UNLISTEN follows immediately and its ATN could be missed.
+- Every TALK: `sendFile()` sends from the current position until the end or ATN. If ATN
+  arrives, the byte not taken by the C64 must be sent again at the next TALK: go back
+  with `seek()`, or keep the byte.
+- CLOSE: only mark the file as finished and close it later, for the reason in point 15.
+
+`sendDir()` creates the bytes while it sends them, so it has no position to continue
+from. The listing is written to a `File` in memory instead (a new class, e.g.
+`FileMem`), and sent by `sendFile()` as any other file. A temporary file on the disk
+would be slower, and could remain there if the program is interrupted.
+
+Steps, to be tested separately:
+
+1. Directory as a `File` in memory: no difference for the C64.
+2. File and position kept for each address: `GET#` works on the parallel port.
+3. Serial interface: the change to the PIC firmware, see below.
+
 **To consider:**
 
 - The `,S,W` part of the name must be recognised: see point 13.
 - Until writing is supported, an error could be set instead of ignoring the data.
 - On the serial interface, reading in steps has the same problem as `GET#` in the
   [PIC firmware](#pic-firmware-asm) list.
+- With `"$"`, a real 1541 sends the listing only on address 0. On 2-14 it sends the raw
+  directory data.
+- Test 6 of `tools/bustest.bas` expects each TALK to restart the file, so it must be
+  changed.
+
+**Test:** read the directory and a file with `GET#`, compare them with LOAD, and check
+that ST is 64 only on the last byte. Repeat with more variables in one `GET#`, and with
+two files open. LOAD must work as before.
 
 ## 15. Command lost while a file is closed
 
@@ -385,6 +419,10 @@ To be done when the hardware is available. Names are labels in the firmware.
   affected. Proposal: the PC starts these streams with `0xFE 0x14` (ARM with value
   1), and the PIC then sends `0xFE 0x03` each time the C64 has taken a byte.
   `IECBus_Serial::put()` waits for it. The PC code must be changed too.
+  Alternative: the PIC counts the bytes taken by the C64 since ARM, and sends the count
+  once, at ATN, before the next command byte. The PC corrects its position at the next
+  TALK. There is no wait for each byte, which would also slow down LOAD if the files
+  are read in steps (point 14), as the PC can't distinguish it from `GET#`.
 
 **Robustness:**
 
