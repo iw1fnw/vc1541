@@ -195,7 +195,6 @@ int Device::open_direct_access(int sec_addr, int channel)
 	if (_channel_state[channel] == CHANNEL_CLOSE) {
 		_channel_state[channel] = CHANNEL_DIRECT_ACCESS;
 		_channel_ptr[sec_addr] = channel;
-		_channel_buf[channel] = new byte_t[256];
 		_channel_idx[channel] = 0;
 		memset(_channel_buf[channel], 0, 256);
 	}
@@ -206,6 +205,17 @@ int Device::open_direct_access(int sec_addr, int channel)
 	*/
 
 	return channel;
+}
+
+void Device::close_direct_access(int sec_addr)
+{
+	int channel;
+
+	channel = _channel_ptr[sec_addr];
+	if (channel < 0) return;
+
+	_channel_state[channel] = CHANNEL_CLOSE;
+	_channel_ptr[sec_addr] = -1;
 }
 
 ChannelState Device::get_channel_state(int sec_addr)
@@ -219,38 +229,35 @@ ChannelState Device::get_channel_state(int sec_addr)
 
 int Device::handle_command(char *cmd)
 {
-	int len;
 	int sec_addr;
 	int channel;
 	int drive;
 	int track;
 	int sector;
-	char *ptr;
-	char *name;
 
-	ptr = cmd;
-	while (*ptr != ':') {
-		if (*ptr == '\0') return 0;
-		ptr++;
-	}
-	len = ptr - cmd;
-	name = new char[len + 1];
-	strncpy(name, cmd, len);
-	name[len] = '\0';
-	ptr++;
-
-	if (strcmp(name, "U1") == 0) {
-		sscanf(ptr, "%d %d %d %d", &sec_addr, &drive, &track, &sector);
+	if (strncmp(cmd, "U1:", 3) == 0) {
+		if (sscanf(cmd + 3, "%d %d %d %d", &sec_addr, &drive, &track, &sector) != 4) {
+			error("30, SYNTAX ERROR,00,00");
+			return 0;
+		}
+		if ((sec_addr < 0) || (sec_addr > 15)) {
+			error("70, NO CHANNEL,00,00");
+			return 0;
+		}
 		channel = _channel_ptr[sec_addr];
-		//debug->form("U1 - %d %d %d %d - %d\n", sec_addr, drive, track, sector, channel);
 		if (channel < 0) {
-			error("no channel 1");
+			error("70, NO CHANNEL,00,00");
 			return 0;
 		}
 		if (_channel_state[channel] != CHANNEL_DIRECT_ACCESS) {
-			error("no channel 2");
+			error("70, NO CHANNEL,00,00");
+			return 0;
 		}
-		read_sector(_channel_buf[channel], track, sector);
+		if (!read_sector(_channel_buf[channel], track, sector)) {
+			error("66, ILLEGAL TRACK OR SECTOR,00,00");
+			return 0;
+		}
+		_channel_idx[channel] = 0;
 	}
 
 	return 0;

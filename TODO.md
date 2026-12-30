@@ -14,11 +14,13 @@ removed and their numbers are not used again.
 | [5](#5-dprint-debug-messages) | `DPRINT` debug messages | Clean-up, to be decided | DOS, Linux | Medium |
 | [6](#6-copyright-and-credits) | Copyright and credits | Release | - | Small |
 | [7](#7-compile-time-warnings) | Compile-time warnings | Clean-up | DOS, Linux | Medium |
-| [8](#8-memory-errors-in-the-protocol) | Memory errors in the protocol | Bug | DOS, Linux | Small |
 | [9](#9-points-left-open-by-the-original-author) | Points left open by the original author | Various | DOS, Linux | To be selected |
 | [10](#10-read-error-in-the-debug-window) | Read error in the debug window | Bug | DOS, Linux | Small |
 | [11](#11-late-answer-to-atn-on-the-parallel-port) | Late answer to ATN on the parallel port | Bug, rare | DOS | Small |
 | [12](#12-file-not-found-immediately-after-a-save) | File not found immediately after a SAVE | Bug, rare | DOS | Small |
+| [13](#13-c64-file-names) | C64 file names | Improvement | DOS, Linux | Medium |
+| [14](#14-data-channels-secondary-addresses-2-14) | Data channels (secondary addresses 2-14) | Missing feature, to be decided | DOS, Linux | To be selected |
+| [15](#15-command-lost-while-a-file-is-closed) | Command lost while a file is closed | Bug, not critical | DOS | Small |
 
 ## 3. SAVE on Linux
 
@@ -39,8 +41,7 @@ first, then read-only; `open_write()` creates the file.
 - Replacing a file: an existing file is never overwritten, and the error channel
   answers `63, FILE EXISTS`. A real 1541 replaces it if the name starts with
   `@:`, which isn't supported, on DOS either.
-- Names: Linux is case sensitive, and the C64 name can contain characters such
-  as `/`, which must not be used as a path.
+- Names: the rules are in point 13, to be done before or together with this one.
 - Opening files read/write by default: necessary for D64 images, but a load
   would then also open normal files in this mode.
 
@@ -149,42 +150,10 @@ collected separately.
 Hiding the warnings with compiler options isn't recommended, as it would hide the
 first group too. One commit for each type makes the review easier.
 
-## 8. Memory errors in the protocol
-
-Both are in the original version 0.4pl6 and were confirmed with a memory
-checker: the program writes outside its buffers. The C64 can cause them with
-normal BASIC commands.
-
-**Direct access:** `OPEN 2,8,2,"#"`
-
-`handleATN()` calls `handleOPEN(_dev, c, iobuf)` with the complete byte `c` (e.g.
-`0xF2`) instead of `sec_addr` (2). `Device::open_direct_access()` then writes to
-`_channel_ptr[0xF2]`, but the array has 16 elements. The channel isn't
-registered either, so direct access can never work.
-
-**Proposal:** pass `sec_addr`, as is already done for `handleCLOSE()`. Tried in a
-copy: `U1:2 0 18 0` then returns the sector. Other defects then become visible:
-
-- `handleCLOSE()` is empty, so a channel is never released: after 16 `OPEN` no
-  more are available.
-- `Device::handle_command()`: the numbers read by `sscanf()` aren't checked, and
-  a `return` is missing after `no channel 2`.
-- `GET#` needs the solution for the unread bytes on the serial interface (see the
-  [PIC firmware](#pic-firmware-asm) list).
-
-**Buffer overflow:** the author marked it with `FIXME: buffer overflow not tested!`
-
-`handleLISTEN()` stores the command in 1024 bytes and `handleOPEN()` the name in
-4096, without checking the length. A `PRINT#15` with more than 1024 bytes and no
-EOI in between crashes the program.
-
-**Proposal:** ignore the bytes that don't fit, but continue to read until EOI.
-The buffers can then be much smaller (the 1541 accepts about 40 characters).
-
 ## 9. Points left open by the original author
 
 Comments (`FIXME` and similar) and limits declared in `legacy/readme` and
-`legacy/changes`. The buffer overflow is in point 8.
+`legacy/changes`.
 
 **Can cause wrong behaviour:**
 
@@ -215,7 +184,8 @@ Comments (`FIXME` and similar) and limits declared in `legacy/readme` and
 - Only one device at a time.
 - No fastloader support. `handleFASTLOAD()` is an unfinished experiment: it works
   only on the parallel port and always sends the file `XXX.BAS`.
-- Reading of disk sectors "limited and untested" (see point 8).
+- Reading of disk sectors "limited and untested". `U1` is now tested, see point 14 for
+  the other commands.
 - SAVE only to DOS directories and D64 images, "may not work as expected".
 - On DOS, directory names must be uppercase.
 
@@ -282,18 +252,127 @@ no time limit, as the PC holds CLOCK low.
 
 **Test:** SAVE a file and LOAD it without any pause, e.g. with the simulator.
 
+## 13. C64 file names
+
+**Where:** `include/libvfs/dir.h`, `libvfs/fs_dos.cc`, `libvfs/fs_unix.cc`,
+`Device::open()` in `libvfs/device.cc`, `Protocol::sendDirLine()` and `sendDir()`
+in `io/protocol.cc`
+
+**Problem:** the C64 sees the PC file names, not names in the C64 style. The
+extension is shown and uses 4 of the 16 characters, so only 12 are left for the
+name. On DOS without long file names the limit is 8 characters in any case.
+
+`DirectoryEntry` has only one name, used for the listing, for the search and to
+open the file on the PC, so it can't simply be changed.
+
+**Approach (agreed, implementation still to be defined):** keep `name()` as the PC
+name and add a second one, e.g. `c64name()`, equal to `name()` by default. Only
+the DOS and Linux directories need the conversion at first, as D64 and T64 images
+already contain C64 names. The listing, the emulated directory sectors
+(`diremu_add_entry()`) and the search use `c64name()`.
+
+| Topic | Now | New |
+|-------|-----|-----|
+| Length | Only the listing is cut to 16 characters, the search uses the full name | 16 characters everywhere, after the extension is removed |
+| Extension | Always shown, all files are PRG | `.prg`, `.seq` and `.usr` removed and used for the type. Others kept, e.g. `.d64`, `.t64`, `.zip`, as they can be opened as directories |
+| SAVE | Name used as received | `.prg` added |
+| Case | DOS: converted to uppercase. Linux: unchanged, so a lowercase name typed on the C64 isn't found | Ignored, unshifted letters on the C64 |
+| Special characters | No conversion, a `/` in a SAVE is used as a path | Those not allowed on the PC are replaced. `_` and `\` are `<-` and the pound sign on the C64 |
+| Name syntax | `0:NAME` and `NAME,P,R` not recognised | Drive number and `,P,R` removed before the search |
+
+**Details:**
+
+- Equal names: `GAME` and `GAME.PRG`, or long names with the same first 16
+  characters, become the same on the C64. The first one is used.
+- SAVE must look for an existing file by its C64 name, not only by its PC name.
+- After a SAVE, `_update` contains the C64 name, while the GUI list compares it
+  with the PC name.
+- GUI: show the PC name, so the user recognises the files.
+- DOS without long file names: a C64 name longer than 8 characters or with a dot
+  (e.g. `GAME.V2`) doesn't fit in 8.3 when it is saved.
+
+**Later, if useful:** the `.P00` format stores the C64 name inside the file, so
+nothing is lost with special characters or on DOS with 8.3 names.
+
+**Test:** on DOS and Linux, LOAD and SAVE with names of 16 characters, lowercase PC
+names, two equal C64 names, a `/` in the name, `0:NAME` and wildcards.
+
+## 14. Data channels (secondary addresses 2-14)
+
+**To be decided which functions are necessary.** LOAD, SAVE and the command channel
+don't need them.
+
+**Where:** `handleOPEN()`, `handleLISTEN()`, `handleTALK()` and `handleCLOSE()` in
+`io/protocol.cc`, the channel functions in `libvfs/device.cc`
+
+**Now:** a BASIC program can use these addresses for its own files and buffers, but
+only the reading of a sector with `U1` is supported:
+
+- Writing: `handleLISTEN()` ignores the data, and no error is set.
+- Reading: `handleTALK()` opens the file again each time, so every `GET#` or
+  `INPUT#` starts from the first byte.
+- Only the name of the last OPEN is kept, so two files can't be used together.
+
+**Possible functions:**
+
+| Function | Example | Needs |
+|----------|---------|-------|
+| Read a file in steps | `OPEN 2,8,2,"DATA,S,R"`, `GET#2`, `INPUT#2` | File and position kept for each channel |
+| Write a file | `OPEN 2,8,2,"DATA,S,W"`, `PRINT#2` | As above, and SAVE on Linux (point 3) |
+| Append to a file | `OPEN 2,8,2,"DATA,S,A"` | As above, and a new open mode |
+| Write a sector | `PRINT#2` on a `#` channel, `U2`, `B-P` | New commands in `handle_command()` |
+| Other commands, relative files | `B-R`, `B-W`, `B-A`, `B-F`, REL files | To be evaluated, rarely used |
+
+**Common base:** each channel keeps its own state (file, position, mode) from OPEN to
+CLOSE. The state `CHANNEL_OPEN` in `device.h` exists already, but isn't used.
+
+**To consider:**
+
+- The `,S,W` part of the name must be recognised: see point 13.
+- Until writing is supported, an error could be set instead of ignoring the data.
+- On the serial interface, reading in steps has the same problem as `GET#` in the
+  [PIC firmware](#pic-firmware-asm) list.
+
+## 15. Command lost while a file is closed
+
+**Where:** `Protocol::execute()` in `io/protocol.cc`, only on the parallel port (on
+the serial interface the PIC answers ATN)
+
+**Problem:** after a file has been sent, `execute()` closes it (`_deferred_delete`) as
+soon as no ATN is waiting. For a file inside a D64 image, a temporary file is also
+deleted from the disk. If the next command arrives in this moment, ATN isn't answered
+in time (about 1 ms). If the command is a TALK, the C64 waits forever.
+
+Found with a real C64: a program that reads one byte with `GET#`, prints a line and
+then reads the error channel hangs. With a pause before the last command it works. A
+LOAD isn't affected, as the next command follows immediately.
+
+The proposal of point 11 doesn't solve this, as here ATN isn't detected at all until
+the file is closed.
+
+**Proposal:** close the file only when the next one is opened, as `handleTALK()`
+already does while the C64 waits, or after 1-2 seconds without commands. It must be
+closed also when the program ends, or the temporary file remains on the disk.
+
+The lines for `_update` (point 12) have the same risk, as the directory is read again.
+It is better to do the two points together.
+
+**Test:** remove line 625 (the pause) from `tools/datest.bas`: test 6 must not hang,
+with a file inside a D64 image.
+
 ## Suggested order
 
-1. Points 8, 10 and 12: small. The first and the last affect the C64 user, the
-   second is necessary to use the memory checker.
+1. Points 10 and 12: small. The first is necessary to use the memory checker, the
+   second affects the C64 user. Point 15 changes the same lines as point 12.
 2. Point 7, first group.
-3. Point 3.
+3. Point 13, then point 3, which needs the same rules for the names.
 4. Points 4 and 5, after the decision.
 5. Point 7, second group.
 6. Point 9: choose what is useful, most of it can wait until after the release.
 7. Point 6, just before the release.
 
-Point 11 only if the error appears again.
+Point 11 only if the error appears again. Point 14 after point 13, when it is decided
+what to implement.
 
 ## PIC firmware (ASM)
 

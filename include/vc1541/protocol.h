@@ -49,7 +49,7 @@ protected:
 	void handleATN(void);
 	void handleTALK(Device *dev, int sec_addr, char *s);
 	void handleLISTEN(Device *dev, int sec_addr, char *iobuf);
-	void handleOPEN(Device *dev, int sec_addr, char *iobuf);
+	void handleOPEN(Device *dev, int sec_addr, char *iobuf, size_t len_iobuf);
 	void handleCLOSE(Device *dev, int sec_addr);
 	void handleFASTLOAD(Device *dev, int sec_addr);
 public:

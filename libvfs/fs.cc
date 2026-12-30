@@ -239,7 +239,7 @@ bool FileSystem::read_sector(byte_t *buf, int track, int sector)
 
 	if (track != 18) ok = false;
 	if ((sector < 0) || (sector > 18)) ok = false;
-	if (_dir_sector[sector] == NULL) ok = false;
+	if (ok && (_dir_sector[sector] == NULL)) ok = false;
 
 	if (ok) {
 		*debug << _MODULE_ "diremu: read sector " << track << "/" << sector << endl;

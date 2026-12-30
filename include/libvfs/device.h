@@ -55,6 +55,7 @@ public:
 	bool command_supported(DeviceCommand cmd);
 	ChannelState get_channel_state(int sec_addr);
 	int  open_direct_access(int sec_addr, int channel);
+	void close_direct_access(int sec_addr);
 	int  handle_command(char *cmd);
 	bool read_sector(byte_t *buf, int track, int sector);
 	bool write_sector(byte_t *buf, int track, int sector);

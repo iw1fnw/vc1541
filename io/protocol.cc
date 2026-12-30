@@ -58,12 +58,12 @@ void Protocol::sendDirLine(word_t *addr, DirectoryEntry *de)
 {
 	word_t blocks;
 	byte_t a, b, len;
-	char name[17];
+	char name[19];	// 16 + 2 quotes + '\0'
         const char *type;
 
 	type   = de->type();
 	blocks = de->blocks();
-	sprintf(name, "\"%s\"", de->name());
+	snprintf(name, sizeof(name), "\"%.16s\"", de->name());
 
 	b = 1;
 	if (blocks < 100) b++;
@@ -233,17 +233,18 @@ void Protocol::receiveFile(Device *dev, char *name)
 /*
  *  [$ea2e]
  *
- *  If iobuf != NULL we have an open command and the filename
- *  is following. The other case is a data transfer.
- *  FIXME: buffer overflow not tested!
+ *  Handles the data sent by the C64 after LISTEN: the file contents
+ *  for a SAVE (secondary address 1) or a command (15).
+ *  iobuf contains the name received before by handleOPEN(), it is
+ *  needed only for the SAVE.
  *
  */
-void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
+void Protocol::handleLISTEN(Device *dev, int sec_addr, char *iobuf)
 {
-	int a;
+	size_t a;
 	int eoi;
 	byte_t b;
-	char command[1024]; /* fixme: */
+	char command[1024]; // If input is longer than buffer, 'SYNTAX ERROR' is generated
 
 	switch (sec_addr) {
 	case 0:
@@ -251,7 +252,7 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 		break;
 	case 1: /* save */
 		*debug << "Protocol::handleLISTEN(): save -> " << (iobuf?iobuf:"<null>") << endl;
-		receiveFile(_dev, iobuf);
+		receiveFile(dev, iobuf);
 		_update = util_strdup(iobuf);
 		/*
 		a = 0;
@@ -288,18 +289,22 @@ void Protocol::handleLISTEN(Device * /* dev */, int sec_addr, char *iobuf)
 			}
 			eoi = getIEC(&b);
 			if (_bus->timeout()) return;
-			command[a++] = b;
+			if (a < sizeof(command))
+				command[a++] = b;
 		} while (!eoi);
-		command[a] = '\0';
 
-		_dev->handle_command(command);
+		if (a < sizeof(command)) {
+			command[a] = '\0';
+			dev->handle_command(command);
+		} else {
+			dev->error("32, SYNTAX ERROR,00,00");
+		}
 		/*
 		for (size_t x = 0;x < strlen(iobuf);x++) {
 			*debug << hex << setfill('0') << setw(2) << (iobuf[x] & 0xff) << dec << setfill(' ') << ' ';
 		}
 		*debug << endl;
 		*/
-
 		break;
 	default:
 		*debug << "Protocol::handleLISTEN(): secondary address " << sec_addr << " -> '" << (iobuf?iobuf:"<null>") << "'";
@@ -393,9 +398,9 @@ void Protocol::handleTALK(Device *dev, int sec_addr, char *s)
 	}
 }
 
-void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
+void Protocol::handleOPEN(Device *dev, int sec_addr, char *iobuf, size_t len_iobuf)
 {
-	int a;
+	size_t a;
 	int eoi;
 	byte_t b;
 
@@ -410,7 +415,8 @@ void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
 		}
 		eoi = getIEC(&b);
 		if (_bus->timeout()) break;
-		iobuf[a++] = b;
+		if (a < (len_iobuf - 1))
+			iobuf[a++] = b;
 	} while (!eoi);
 	iobuf[a] = '\0';
 
@@ -422,16 +428,24 @@ void Protocol::handleOPEN(Device * /* dev */, int sec_addr, char *iobuf)
 	case 15:
 		break;
 	default:
+		dev->close_direct_access(sec_addr);	// Make sure it's closed before opening it again
 		if (iobuf[0] == '#') {
-			_dev->open_direct_access(sec_addr, -1);
+			dev->open_direct_access(sec_addr, -1);
 		}
 		break;
 	}
 }
 
-void Protocol::handleCLOSE(Device * /* dev */, int /* sec_addr */)
+void Protocol::handleCLOSE(Device *dev, int sec_addr)
 {
-	// *debug << "Protocol::handleCLOSE(): sec_addr = " << sec_addr << endl;
+	int a;
+
+	if (sec_addr == 15) {
+		/* closing the command channel closes all the others too */
+		for (a = 0;a < 15;a++) dev->close_direct_access(a);
+	} else {
+		dev->close_direct_access(sec_addr);
+	}
 }
 
 void Protocol::putFL(byte_t val)
@@ -586,7 +600,7 @@ void Protocol::handleFASTLOAD(Device *dev, int /* sec_addr */)
 void Protocol::handleATN(void)
 {
 	byte_t b, c;
-	static char iobuf[4096]; /* fixme: */
+	static char iobuf[256];	// File name from OPEN : 256 bytes should be enough
 	byte_t mode, sec_addr;
 
 	_bus->getCommand(&b);	  					     /* get device number */
@@ -635,7 +649,7 @@ void Protocol::handleATN(void)
 		_bus->atnEnd();						/* [$e907] */
 		DPRINT("o");
 		sec_addr = c & IEC_ADDRESS;
-		handleOPEN(_dev, c, iobuf);			/* [$e8e7 -> $ea2e] */
+		handleOPEN(_dev, sec_addr, iobuf, sizeof(iobuf));	/* [$e8e7 -> $ea2e] */
 		DPRINT("O");
 		break;
 	case IEC_CLOSE:

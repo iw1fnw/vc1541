@@ -7,6 +7,8 @@ not needed to use VC1541, and the makefile doesn't build them.
 |------|---------|---------|
 | `bustest.prg` | C64 | Tests VC1541 on the parallel port from a real C64 |
 | `bustest.bas` | - | Listing of `bustest.prg` |
+| `datest.prg` | C64 | Tests the direct access (reading of sectors) from a real C64 |
+| `datest.bas` | - | Listing of `datest.prg` |
 | `picsim.py` | Linux | Simulates the serial-to-IEC bridge and a C64, to test VC1541 on the serial port |
 | `iecinfo.cc` | DOS | Records and shows the signals of the IEC bus |
 | `allegro-config` | DOS | Needed to build Turbo Vision in DOSBox |
@@ -29,6 +31,29 @@ existing files, so delete them before each run. The last test asks to press
 RUN/STOP during a LOAD, and then to type `CONT`.
 
 It is made for the parallel port. It isn't suitable for a real 1541.
+
+## datest
+
+A BASIC program that reads a sector with the direct access commands (`OPEN` with
+`"#"` and `U1`), and checks the errors after wrong commands. It doesn't write to
+the disk.
+
+1. Copy `datest.prg` to a directory and select it in VC1541.
+2. On the C64:
+
+   ``` text
+   LOAD"DATEST*",8
+   RUN
+   ```
+
+3. When the program asks, open a D64 image in VC1541, highlight a PRG file in it,
+   and press a key on the C64.
+
+It can be repeated with a PRG file in a normal directory, where VC1541 emulates
+the directory track. The last line must be `OK: 6  FAILED: 0`.
+
+It is made for the parallel port. On the serial interface, `GET#` skips
+characters, so some of the tests fail.
 
 ## picsim.py
 
