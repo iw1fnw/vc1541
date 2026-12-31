@@ -7,6 +7,8 @@ not needed to use VC1541, and the makefile doesn't build them.
 |------|---------|---------|
 | `bustest.prg` | C64 | Tests VC1541 on the parallel port from a real C64 |
 | `bustest.bas` | - | Listing of `bustest.prg` |
+| `savetest.prg` | C64 | Tests a LOAD immediately after a SAVE from a real C64 |
+| `savetest.bas` | - | Listing of `savetest.prg` |
 | `datest.prg` | C64 | Tests the direct access (reading of sectors) from a real C64 |
 | `datest.bas` | - | Listing of `datest.prg` |
 | `picsim.py` | Linux | Simulates the serial-to-IEC bridge and a C64, to test VC1541 on the serial port |
@@ -31,6 +33,31 @@ existing files, so delete them before each run. The last test asks to press
 RUN/STOP during a LOAD, and then to type `CONT`.
 
 It is made for the parallel port. It isn't suitable for a real 1541.
+
+## savetest
+
+A BASIC program that saves a file of 1 kbyte and compares it immediately, 5 times. A
+short machine code routine calls SAVE and LOAD one after the other, so there is no
+pause between them.
+
+1. Copy `savetest.prg` to a directory and select it in VC1541.
+2. On the C64:
+
+   ``` text
+   LOAD"SAVETEST*",8
+   RUN
+   ```
+
+The program writes the files `ZZ1` to `ZZ5`. Delete them before each run. The last line
+must be `OK: 5 OF 5`. The other results are:
+
+| Result | Meaning |
+|--------|---------|
+| `LOAD ERROR 4` | File not found: the directory was not updated in time |
+| `LOAD ERROR 5` | Device not present: ATN was not answered in time |
+
+Repeat it in a directory with many files and inside a D64 image, as the time to read the
+directory is different.
 
 ## datest
 

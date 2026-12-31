@@ -43,7 +43,7 @@ protected:
 	void putIEC(byte_t b, int eoi = 0);
 	void putFL(byte_t val);
 	void sendFile(File *file);
-	void receiveFile(Device *dev, char *name);
+	int  receiveFile(Device *dev, char *name);
 	void sendDir(Directory *dir, const char *pattern = NULL);
 	void sendDirLine(word_t *addr, DirectoryEntry *de);
 	void handleATN(void);
@@ -52,6 +52,7 @@ protected:
 	void handleOPEN(Device *dev, int sec_addr, char *iobuf, size_t len_iobuf);
 	void handleCLOSE(Device *dev, int sec_addr);
 	void handleFASTLOAD(Device *dev, int sec_addr);
+	void doPending(void);
 public:
 	static const byte_t IEC_COMMAND  = 0xf0;
 	static const byte_t IEC_DEVICE   = 0x0f;
@@ -65,6 +66,12 @@ public:
 	static const byte_t IEC_CLOSE    = 0xe0;
 	static const byte_t IEC_FASTLOAD = 0xd0;
 	static const byte_t IEC_DATA     = 0x60;
+
+	/* return values of receiveFile() */
+	static const int RECV_OK          = 0;	/* received completely */
+	static const int RECV_INTERRUPTED = 1;	/* partial file on the disk */
+	static const int RECV_FILE_EXISTS = 2;	/* nothing written */
+	static const int RECV_ERROR       = 3;	/* file can't be created */
 
 	Protocol(IECBus *bus
 #ifndef __KERNEL__

@@ -194,9 +194,14 @@ void Protocol::sendFile(File *file)
 	}
 }
 
-void Protocol::receiveFile(Device *dev, char *name)
+/*
+ *  Returns one of the RECV_... values, RECV_OK (0) if the file was received
+ *  completely.
+ */
+int Protocol::receiveFile(Device *dev, char *name)
 {
-	int eoi;
+	int eoi = 0;
+	int ret;
 	byte_t b;
 	File *f;
 
@@ -205,14 +210,18 @@ void Protocol::receiveFile(Device *dev, char *name)
 	f = dev->open_write(name);
 	if (f == NULL) {
 		*debug << "Protocol::receiveFile(): write not supported!" << endl;
-		return;
+		return RECV_ERROR;
 	}
 
 	if (!f->ok()) {
 		*debug << "Protocol::receiveFile(): can't write file!" << endl;
-		if (f->is_regular()) dev->error("63, FILE EXISTS,00,00");
+		ret = RECV_ERROR;
+		if (f->is_regular()) {
+			dev->error("63, FILE EXISTS,00,00");
+			ret = RECV_FILE_EXISTS;
+		}
 		delete f;
-		return;
+		return ret;
 	}
 
 	do {
@@ -227,7 +236,8 @@ void Protocol::receiveFile(Device *dev, char *name)
 		f->putc(b);
 	} while (!eoi);
 
-	delete f;
+	delete f;		/* before reading the directory again */
+	return eoi ? RECV_OK : RECV_INTERRUPTED;
 }
 
 /*
@@ -252,8 +262,15 @@ void Protocol::handleLISTEN(Device *dev, int sec_addr, char *iobuf)
 		break;
 	case 1: /* save */
 		*debug << "Protocol::handleLISTEN(): save -> " << (iobuf?iobuf:"<null>") << endl;
-		receiveFile(dev, iobuf);
-		_update = util_strdup(iobuf);
+		switch (receiveFile(dev, iobuf)) {
+		case RECV_OK:
+		case RECV_INTERRUPTED:
+			delete[] _update;
+			_update = util_strdup(iobuf);
+			break;
+		default:
+			break;		/* nothing written, no update */
+		}
 		/*
 		a = 0;
 		do {
@@ -709,39 +726,44 @@ void Protocol::handleATN(void)
 	DPRINT("*");
 }
 
+void Protocol::doPending(void)
+{
+	if (_deferred_delete) delete _deferred_delete;
+	_deferred_delete = NULL;
+	if (_update) {
+		_dev->update();
+		_gui->set_selected(_update);
+		delete[] _update;
+		_update = NULL;
+	}
+}
+
 void Protocol::execute(void)
 {
-	int first = 1;
+	bool done = false;
 
-	while (1) {
-		if (first) {
-			_bus->releaseBus();
-			first = 0;
-			DPRINT(">");
-			DPRINT(" ");
-		}
-		if (_bus->atnAsserted()) {
-			first = 1;
-			_bus->clearTimeout();
-			_bus->atnBegin();
-			handleATN();
-			if (_bus->atnDone()) break;
-			continue;
-		}
+	_bus->releaseBus();
+	DPRINT(">");
+	DPRINT(" ");
 
-                if (_deferred_delete) delete _deferred_delete;
-                _deferred_delete = NULL;
-		if (_update) {
- 			_dev->update();
-			_gui->set_selected(_update);
-			delete _update;
-			_update = NULL;
-		}
+	while (!done) {
 
 		_bus->idle();
 		IDLE();
-		if (!_gui->poll()) break;
+		done = !_gui->poll();
+		if (!_bus->atnAsserted()) continue;
+
+		while (_bus->atnAsserted() && !done) {
+			_bus->clearTimeout();
+			_bus->atnBegin();		/* the C64 waits from here */
+			doPending();
+			handleATN();
+			done = _bus->atnDone();
+		}
+		_bus->releaseBus();			/* only when ATN is not active */
+		DPRINT(">");
+		DPRINT(" ");
 	}
-	_bus->releaseBus();
+	doPending();
 }
 

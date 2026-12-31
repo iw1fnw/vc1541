@@ -147,7 +147,11 @@ IO_DOS_TSC::wait(byte_t bits, byte_t val, int check_atn)
 	p1.ll += _mhz * 1000000;
 	do {
 		b = get(bits | ATN);
-		if (check_atn && (b & ATN)) break;
+		if (check_atn && (b & ATN)) {
+			set(DATA | CLOCK, DATA);
+			_timeout = 1;
+			return 1;
+		}
 		if ((b & bits) == val) return 0;
 		tsc_read(&p2);
 	} while (p1.ll > p2.ll);
@@ -166,6 +170,7 @@ IO_DOS_TSC::waitEOI(byte_t bits, byte_t val, int check_atn)
 	do {
 		b = get(bits | ATN);
 		if (check_atn && (b & ATN)) {
+			set(DATA | CLOCK, DATA);
 			_timeout = 1;
 			return 0;
 		}
@@ -187,6 +192,7 @@ IO_DOS_TSC::microSleep(word_t val, int check_atn)
 	} while (p1.ll > p2.ll);
 
 	if (check_atn && get(ATN)) {
+		set(DATA | CLOCK, DATA);
 		_timeout = 1;
 		return 1;
 	}

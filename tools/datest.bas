@@ -33,7 +33,6 @@
 600 print "6 normal file, channel still open"
 610 f=0:open 3,dv,2,"*":get#3,a$:a=asc(a$+chr$(0))
 620 print "  first byte:";a;"(must not be 18)":if a=18 then f=1
-625 for i=1 to 2000:next:rem wait, vc1541 closes the file here
 630 gosub 2000:if e then f=1:print "  channel:";e;e$
 640 gosub 4000:close 3:close 2:close 15
 700 print:print "ok:";ok;"  failed:";no

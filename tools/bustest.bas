@@ -21,10 +21,10 @@
 310 n$="test1":gosub 3000
 320 poke 251,0:poke 252,160:t=ti
 330 poke 780,251:poke 781,0:poke 782,192:sys 65496
-340 f=peek(783) and 1:gosub 3300:gosub 4000:gosub 3400
+340 f=peek(783) and 1:gosub 3300:gosub 4000
 350 print "  same name again:":n$="test1":gosub 3000
 360 poke 251,0:poke 252,160:poke 780,251:poke 781,2:poke 782,160:sys 65496
-370 gosub 3400:gosub 2000:print "  channel: ";r$
+370 poke 144,0:gosub 2000:print "  channel: ";r$
 380 f=left$(r$,2)<>"63":gosub 4000
 400 print "4 load and compare, 3 times"
 410 f=0:for i=1 to 3:n$="test1":gosub 3000:t=ti
@@ -44,14 +44,14 @@
 660 if a(0)<>0 or a(1)<>160 then f=1:print "  bad start";a(0);a(1)
 670 for j=2 to 4:if a(j)<>peek(40958+j) then f=1:print "  bad data"
 680 next:next
-690 poke 144,0:close 2:gosub 3300:gosub 4000:gosub 3400
+690 poke 144,0:close 2:gosub 3300:gosub 4000:poke 144,0
 700 print "7 atn while the pc is receiving"
 710 f=0:open 2,dv,1,"test2":poke 144,0
 720 poke 780,dv:sys 65457:if peek(144) and 128 then f=1:goto 790
 730 poke 780,97:sys 65427:restore
 740 for j=1 to 7:read a:poke 780,a:sys 65448:next
 750 poke 148,0:sys 65454:s=peek(144):if s then f=1:print "  bad: st";s
-760 gosub 3400
+760 poke 144,0
 770 for j=0 to 9:poke bu+j,0:next:n$="test2":gosub 3000
 780 poke 780,0:poke 781,0:poke 782,64:sys 65493
 783 e=peek(781)+256*peek(782)-bu:print "  bytes:";e;"(must be 4)"
@@ -59,7 +59,7 @@
 787 for j=0 to 3:if peek(bu+j)<>65+j then f=1
 788 next
 789 if e=5 and peek(bu+4)=63 then print "  command byte stored as data!"
-790 poke 144,0:close 2:gosub 4000:gosub 3400
+790 poke 144,0:close 2:gosub 4000:poke 144,0
 800 print "8 file not found"
 810 n$="nofile":gosub 3000
 820 poke 780,0:poke 781,0:poke 782,64:sys 65493
@@ -88,10 +88,6 @@
 3030 poke 780,1:poke 781,dv:poke 782,0:sys 65466
 3040 poke 144,0:return
 3300 print "  time:";int((ti-t)/6)/10;"s":return
-3400 rem the pc reads the directory again after a save
-3410 w=ti
-3420 if ti-w<180 then 3420
-3430 poke 144,0:return
 3500 rem load directory and check its end
 3510 f=0:n$="$":gosub 3000
 3520 poke 780,0:poke 781,0:poke 782,64:sys 65493

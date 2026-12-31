@@ -162,7 +162,11 @@ IO_DOS::wait(byte_t bits, byte_t val, int check_atn)
 
 	for (;;) {
 		b = get(bits | ATN);
-		if (check_atn && (b & ATN)) break;
+		if (check_atn && (b & ATN)) {
+			set(DATA | CLOCK, DATA);
+			_timeout = 1;
+			return 1;
+		}
 		if ((b & bits) == val) return 0;
 		if (--count == 0) break;
 	}
@@ -179,6 +183,7 @@ IO_DOS::waitEOI(byte_t bits, byte_t val, int check_atn)
 	for (;;) {
 		b = get(bits | ATN);
 		if (check_atn && (b & ATN)) {
+			set(DATA | CLOCK, DATA);
 			_timeout = 1;
 			return 0;
 		}
@@ -202,6 +207,7 @@ IO_DOS::microSleep(word_t val, int check_atn)
         );
 
 	if (check_atn && get(ATN)) {
+		set(DATA | CLOCK, DATA);
 		_timeout = 1;
 		return 1;
 	}

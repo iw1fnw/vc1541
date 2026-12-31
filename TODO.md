@@ -15,12 +15,11 @@ removed and their numbers are not used again.
 | [6](#6-copyright-and-credits) | Copyright and credits | Release | - | Small |
 | [7](#7-compile-time-warnings) | Compile-time warnings | Clean-up | DOS, Linux | Medium |
 | [9](#9-points-left-open-by-the-original-author) | Points left open by the original author | Various | DOS, Linux | To be selected |
-| [10](#10-read-error-in-the-debug-window) | Read error in the debug window | Bug | DOS, Linux | Small |
-| [11](#11-late-answer-to-atn-on-the-parallel-port) | Late answer to ATN on the parallel port | Bug, rare | DOS | Small |
-| [12](#12-file-not-found-immediately-after-a-save) | File not found immediately after a SAVE | Bug, rare | DOS | Small |
 | [13](#13-c64-file-names) | C64 file names | Improvement | DOS, Linux | Medium |
 | [14](#14-data-channels-secondary-addresses-2-14) | Data channels (secondary addresses 2-14) | Missing feature, to be decided | DOS, Linux | To be selected |
-| [15](#15-command-lost-while-a-file-is-closed) | Command lost while a file is closed | Bug, not critical | DOS | Small |
+| [16](#16-zip-listing-with-recent-unzip-versions) | ZIP listing with recent `unzip` versions | Bug | DOS, Linux | Small |
+| [17](#17-interrupted-save) | Interrupted SAVE: delete the partial file | Improvement, to be decided | DOS | Medium |
+| [18](#18-memory-leaks) | Memory leaks | Clean-up, one small bug | DOS, Linux | Small |
 
 ## 3. SAVE on Linux
 
@@ -122,18 +121,12 @@ The original notices of Torsten Paul and Wolfgang Moser must remain.
 
 ## 7. Compile-time warnings
 
-Linux build with `-Wall` and a recent GCC: about 95 warnings, almost all in the
+Linux build with `-Wall` and a recent GCC: about 85 warnings, almost all in the
 original code. The DOS build uses another compiler version, so its list must be
 collected separately.
 
 **To fix first, as they can be real errors:**
 
-- `-Wmismatched-new-delete` (9): `delete` used for memory allocated with `new[]`,
-  in `fs_unix.cc`, `fs_lnx.cc`, `fs_zipc.cc` and `util.cc`. It must be `delete[]`.
-  The compiler doesn't find them all: `dir.h` (names, types and title) and
-  `device.cc` (e.g. `Device::error()`) have the same defect, without a warning.
-  Check every `delete` of a string.
-- `-Wdelete-non-virtual-dtor` (1): the class `IO` needs a virtual destructor.
 - `-Wint-to-pointer-cast` (1): `gui.cc`, relevant on 64-bit systems.
 - `-Wdangling-else` (1): `gui.cc`, check that the `else` belongs to the right `if`.
 - `tmpnam()` (14 warnings, plus one from the linker): not safe on Linux, `mkstemp()` is
@@ -188,69 +181,6 @@ Comments (`FIXME` and similar) and limits declared in `legacy/readme` and
   the other commands.
 - SAVE only to DOS directories and D64 images, "may not work as expected".
 - On DOS, directory names must be uppercase.
-
-## 10. Read error in the debug window
-
-**Where:** `TDebugScroller::addStr()` in `gui/guidebug.cc`
-
-**Problem:** `s[b]` is checked before `b < n`, so one byte after the end of the
-text is read. The text isn't always terminated by a zero: for a single
-character, `TDebugWindow::overflow()` passes a buffer of one byte.
-
-It is normally harmless, but a build with `SANITIZE=address` stops at the first
-message, so the memory checker can't be used for the rest of the program.
-
-**Proposal:** check the length first, in both places:
-
-``` cpp
-while ((b < n) && (s[b] != '\n') && (s[b] != '\0')) b++;
-...
-if ((b >= n) || (s[b] == '\0')) break;
-```
-
-**Test:** build with `MODE=debug SANITIZE=address` and start the program: there
-must be no error from `addStr()`. The checker then stops at the first wrong
-`delete` of point 7: until they are corrected, start the program with
-`ASAN_OPTIONS=alloc_dealloc_mismatch=0`.
-
-## 11. Late answer to ATN on the parallel port
-
-**Where:** `Protocol::execute()`, `IECBus_LPT::endTalker()` and the functions
-`wait()`, `waitEOI()` and `microSleep()` of `IO_DOS` and `IO_DOS_TSC`
-
-**Problem:** when the C64 interrupts a transfer with ATN, the bus is released
-before ATN is answered. If the program needs more than about 1 ms to get back to
-`execute()`, e.g. to close a file on a slow disk, the C64 doesn't find the device
-(ST = 128) or starts to send too early (ST = 3).
-
-Seen once with a real C64 (ST = 3 when a SAVE was interrupted) and not again in
-the following runs. In a simulation it happens each time the file needs more than
-1 ms to be closed.
-
-**Proposal:** pull DATA low as soon as ATN is detected, and don't release the bus
-until the command has been handled.
-
-**Test:** interrupt a SAVE with UNLISTEN several times, also with `-notsc`, and
-check ST. The file must not exist already, or ST = 128 is normal.
-
-## 12. File not found immediately after a SAVE
-
-**Where:** `Protocol::execute()` and `Protocol::handleTALK()` in `io/protocol.cc`
-
-**Problem:** the directory is kept in memory. After a SAVE it is read again by
-`execute()`, but only when no ATN is waiting. If the next command is already
-there, a LOAD of the file just saved gives `62, FILE NOT FOUND`.
-
-It is unlikely with a real C64, as there is normally a pause after a SAVE. It was
-found with a simulation of the serial interface that sends the commands without
-pauses. It comes from the original version.
-
-**Proposal:** move the lines that delete `_deferred_delete` and handle `_update`
-from `execute()` to a new function, e.g. `updateDir()`, and call it also in
-`handleTALK()` before a file or the directory is opened. The C64 waits there with
-no time limit, as the PC holds CLOCK low.
-
-**Test:** SAVE a file and LOAD it without any pause, e.g. with the simulator.
 
 ## 13. C64 file names
 
@@ -339,7 +269,8 @@ continue from where it stopped, on address 0 too:
 - Every TALK: `sendFile()` sends from the current position until the end or ATN. If ATN
   arrives, the byte not taken by the C64 must be sent again at the next TALK: go back
   with `seek()`, or keep the byte.
-- CLOSE: only mark the file as finished and close it later, for the reason in point 15.
+- CLOSE: only mark the file as finished, and close it in `Protocol::doPending()`, which
+  `execute()` calls when ATN is already answered and the C64 waits.
 
 `sendDir()` creates the bytes while it sends them, so it has no position to continue
 from. The listing is written to a `File` in memory instead (a new class, e.g.
@@ -367,37 +298,101 @@ Steps, to be tested separately:
 that ST is 64 only on the last byte. Repeat with more variables in one `GET#`, and with
 two files open. LOAD must work as before.
 
-## 15. Command lost while a file is closed
+## 16. ZIP listing with recent unzip versions
 
-**Where:** `Protocol::execute()` in `io/protocol.cc`, only on the parallel port (on
-the serial interface the PIC answers ATN)
+**Where:** `FileSystemZIP::parse()` in `libvfs/fs_zip.cc`
 
-**Problem:** after a file has been sent, `execute()` closes it (`_deferred_delete`) as
-soon as no ATN is waiting. For a file inside a D64 image, a temporary file is also
-deleted from the disk. If the next command arrives in this moment, ATN isn't answered
-in time (about 1 ms). If the command is a TALK, the C64 waits forever.
+**Problem:** the output of `unzip -l` is read at fixed columns, which depend on the
+version of `unzip`. With UnZip 6.00 on Linux the name starts at column 30, not 27:
 
-Found with a real C64: a program that reads one byte with `GET#`, prints a line and
-then reads the error channel hangs. With a pause before the last command it works. A
-LOAD isn't affected, as the next command follows immediately.
+``` text
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+     3000  2026-12-30 18:55   GAME
+```
 
-The proposal of point 11 doesn't solve this, as here ATN isn't detected at all until
-the file is closed.
+- The names have three spaces in front (`"   GAME"`), so a LOAD gives
+  `62, FILE NOT FOUND` and the subdirectories can't be opened.
+- `buf[7] = '\0'` cuts the length: 3000 is read as 30, 1 block instead of 12.
 
-**Proposal:** close the file only when the next one is opened, as `handleTALK()`
-already does while the C64 waits, or after 1-2 seconds without commands. It must be
-closed also when the program ends, or the temporary file remains on the disk.
+**Proposal:** find the column in the line of dashes, as the last group is always above
+the name:
 
-The lines for `_update` (point 12) have the same risk, as the directory is read again.
-It is better to do the two points together.
+``` cpp
+case 0:
+	if (buf[1] == '-') {
+		if ((p = strrchr(buf, ' ')) == NULL) break;
+		name_col = p + 1 - buf;
+		state = 1;
+	}
+	break;
+```
 
-**Test:** remove line 625 (the pause) from `tools/datest.bas`: test 6 must not hang,
-with a file inside a D64 image.
+In `case 1`, use `name_col` instead of 27, skip the lines that are not longer than
+`name_col`, and remove `buf[7] = '\0'`, as `atol()` stops at the first space.
+
+It was tried on Linux with UnZip 6.00: listing, LOAD and subdirectories work.
+
+**Test:** with different versions of `unzip` on DOS (`unzip386`) and Linux, compare the
+listing with `unzip -l`. LOAD a file from the main directory and from a subdirectory,
+also with a space in the name.
+
+## 17. Interrupted SAVE
+
+**Where:** `Protocol::receiveFile()`, `handleLISTEN()` and `doPending()` in
+`io/protocol.cc`
+
+**Now:** the part already received is kept, as on a real drive, and appears in the
+directory like any other file. This works, so a change is only a matter of preference.
+
+**Idea:** delete the partial file instead. It was never in the list in memory, so the
+directory doesn't have to be read again in this case.
+
+**When:** in `doPending()`, which runs before the next command while the C64 waits. A new
+SAVE with the same name then doesn't find the old file.
+
+**To consider:**
+
+- Only a file created by this SAVE can be deleted, so only when `receiveFile()` returns
+  `RECV_INTERRUPTED`. With `63, FILE EXISTS` the existing file must not be touched.
+- In a D64 image there is no function to delete a file: the directory slot and the blocks
+  must be released. The free blocks shown change too.
+- The data already received is lost, while a real drive keeps it as an open file (`*PRG`).
+
+**Test:** interrupt a SAVE, then check the directory, SAVE again with the same name and
+LOAD it. Repeat inside a D64 image, and with the name of an existing file.
+
+## 18. Memory leaks
+
+Found with `SANITIZE=address`, which works only on Linux, and by reading the code. None of
+them affects a transfer.
+
+**At each update of the directory (DOS), so after each SAVE:**
+
+- `Directory::clear()` in `dir.h`: the entries are removed from the list, but not deleted.
+  Before deleting them, check that they aren't used any more: `FileSystem::_cur_dirent`
+  points to one of them, and in a ZIP file `chdir_internal()` calls `update()` while
+  `Device::_chdir()` still holds the entry.
+- `FileSystem::diremu_init()` in `fs.cc`: sectors 0 and 1 are allocated again without
+  freeing the old ones. **Small bug:** sectors 2-18 aren't cleared, so they can still
+  contain old entries. Free all 19 sectors and set them to `NULL` first.
+
+**Small ones:**
+
+- `FileSystemZIP::update()` in `fs_zip.cc`: the last name (`last`) isn't freed.
+- `FileSystemZIP::chdir_internal()`: `buf` isn't freed, neither when the entry isn't a
+  directory, nor when it is removed from `_internal_path`.
+- `Device::~Device()`: a ZIP file isn't deleted if the program ends inside one of its
+  subdirectories.
+- `util_exec_wait()` in `util.cc`: `argv[0]` isn't freed, as the loop starts from 1.
+
+**Test:** build with `MODE=debug SANITIZE=address`, open a directory, a D64 image and a ZIP
+file with subdirectories, then exit. There must be no report. The messages are easier to
+read in a file: `ASAN_OPTIONS=log_path=/tmp/asan`.
 
 ## Suggested order
 
-1. Points 10 and 12: small. The first is necessary to use the memory checker, the
-   second affects the C64 user. Point 15 changes the same lines as point 12.
+1. Point 18, small.
 2. Point 7, first group.
 3. Point 13, then point 3, which needs the same rules for the names.
 4. Points 4 and 5, after the decision.
@@ -405,8 +400,7 @@ with a file inside a D64 image.
 6. Point 9: choose what is useful, most of it can wait until after the release.
 7. Point 6, just before the release.
 
-Point 11 only if the error appears again. Point 14 after point 13, when it is decided
-what to implement.
+Point 14 after point 13, when it is decided what to implement.
 
 ## PIC firmware (ASM)
 

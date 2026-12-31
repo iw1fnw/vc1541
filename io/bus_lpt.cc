@@ -259,7 +259,9 @@ void IECBus_LPT::startTalker(void)
 
 void IECBus_LPT::endTalker(int /* sent */)
 {
-	_io->set(_io->DATA | _io->CLOCK, 0);
+	/*
+	 * Nothing to do here. execute() releases the bus just after this
+	 */
 }
 
 int IECBus_LPT::timeout(void)
