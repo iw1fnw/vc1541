@@ -50,7 +50,7 @@ void FileSystemZIP::parse(const char *filename)
 		case 1:
                 	if (buf[1] == '-') {
                                 delete f;
-				if (last != NULL) delete last;
+				if (last != NULL) delete[] last;
                 		return;
                         }
                         buf[7] = '\0';
@@ -126,10 +126,10 @@ void FileSystemZIP::update(void)
                 }
                 if ((last == NULL) || (strcmp(last, name) != 0)) {
                         _dir->add_sorted(name, blocks, type);
-                        if (last != NULL) delete last;
+                        if (last != NULL) delete[] last;
                         last = name;
                 } else {
-                        delete name;
+                        delete[] name;
                 }
                 ptr = ptr->next();
         } while (ptr != NULL);

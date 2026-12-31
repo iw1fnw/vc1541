@@ -42,7 +42,7 @@ TChangeableText::TChangeableText( const TRect& bounds, const char *aText ) :
 
 TChangeableText::~TChangeableText()
 {
-    delete (char *)text;
+    delete[] (char *)text;
 }
 
 void TChangeableText::draw()
@@ -118,7 +118,7 @@ void TChangeableText::getText(char *s)
 
 void TChangeableText::setText(const char *s)
 {
-	delete (char *)text;
+	delete[] (char *)text;
 	text = newStr(s);
 	drawView();
 }
@@ -176,8 +176,8 @@ void TDirTree::draw(void)
                 ptr = ptr2 + 1;
         }
         
-        delete buf;
-        delete path;
+        delete[] buf;
+        delete[] path;
 }
 
 TDirList::TDirList(const TRect &r, TScrollBar *vScrollBar, Device *dev) :
@@ -548,7 +548,7 @@ int App::select(const char *title, const char *label, const char **values)
 			d->insert(new TLabel(TRect(1, 2 + a, 38, 3 + a), l, v));
 			l = strtok(NULL, "\n");
 		}
-		delete label_tmp;
+		delete[] label_tmp;
 		d->insert(v);
 		d->options |= ofCentered;
 		deskTop->execView(d);
@@ -571,7 +571,11 @@ void App::resume(void)
 
 void App::shutDown(void)
 {
-	debug = &cerr;
+	// never delete cerr, if shutDown() is called again (e.g. by destroy()) - not strictly needed as it should not happen here
+	if (debug != &cerr) {
+		delete debug;
+		debug = &cerr;
+	}
 	TApplication::shutDown();
 }
 

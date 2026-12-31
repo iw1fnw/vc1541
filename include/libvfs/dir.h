@@ -52,8 +52,8 @@ public:
 
 	~DirectoryEntry(void)
 	{
-		delete _name;
-		delete _type;
+		delete[] _name;
+		delete[] _type;
 		// fprintf(stderr, "- DirectoryEntry::~DirectoryEntry()\n");
 	}
 
@@ -82,7 +82,7 @@ public:
 
 	virtual ~Directory(void)
 	{
-		delete _title;
+		delete[] _title;
 		while (!empty()) {
 			iterator it = begin();
 			delete (*it);
@@ -93,7 +93,7 @@ public:
 
 	void set_title(const char *title, dword_t free)
 	{
-		if (_title != NULL) delete _title;
+		if (_title != NULL) delete[] _title;
 		_title = new char[strlen(title) + 1];
 		strcpy(_title, title);
 		_free = free;

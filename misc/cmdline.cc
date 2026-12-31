@@ -81,7 +81,7 @@ CmdLineArgs::CmdLineArgs(int *argc, char ***argv)
 
 CmdLineArgs::~CmdLineArgs(void)
 {
-	delete _program;
+	delete[] _program;
 }
 
 const CmdLineArgs * CmdLineArgs::getInstance(void)

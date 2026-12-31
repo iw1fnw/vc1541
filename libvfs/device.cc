@@ -72,8 +72,9 @@ Device::~Device(void)
 	}
 
 	for (a = 0;a < 16;a++) {
-		delete _channel_buf[a];
+		delete[] _channel_buf[a];
 	}
+	delete[] _error;
 }
 
 int Device::id(void)
@@ -116,12 +117,12 @@ const char * Device::path(void)
 		                while (maxlen < len) maxlen *= 2;
 	                        char *tmp = new char[maxlen];
 	                        strcpy(tmp, buf);
-	                        delete buf;
+	                        delete[] buf;
 	                        buf = tmp;
 	                }
 	                strcat(buf, p);
 	                strcat(buf, "/");
-			delete p;
+			delete[] p;
 		}
 		a += _fs[a]->get_refcount() + 1;
         }
@@ -154,7 +155,7 @@ File * Device::open(const char *name)
 
 	p = path();
 	f = _fs.top()->open(p, e);
-	delete p;
+	delete[] p;
 	return f;
 }
 
@@ -162,7 +163,7 @@ File * Device::open_write(const char *name)
 {
         const char *p = path();
 	File *f = _fs.top()->open_write(p, name);
-	delete p;
+	delete[] p;
 
 	return f;
 }
@@ -345,7 +346,7 @@ int Device::chdir(const char *newpath)
 #endif /* DEBUG_CHDIR */
 		err = _chdir(root);
 		if (err < 0) {
-			delete p;
+			delete[] p;
 			return err;
 		}
 #ifdef DEBUG_CHDIR
@@ -354,7 +355,7 @@ int Device::chdir(const char *newpath)
 	}
 
 	if (*ptr == '\0') {
-		delete p;
+		delete[] p;
 		return 0;
 	}
 
@@ -376,13 +377,13 @@ int Device::chdir(const char *newpath)
 		*debug << "' -> " << err << endl;
 #endif /* DEBUG_CHDIR */
 		if (err < 0) {
-			delete p;
+			delete[] p;
 			return err;
 		}
 		tmp++;
 		while (*tmp == '/') tmp++;
 		if (*tmp == '\0') {
-			delete p;
+			delete[] p;
 			return err;
 		}
 		ptr = tmp;
@@ -395,7 +396,7 @@ int Device::chdir(const char *newpath)
 #ifdef DEBUG_CHDIR
 	*debug << " -> " << err << endl;
 #endif /* DEBUG_CHDIR */
-	delete p;
+	delete[] p;
 	return err;
 }
 
@@ -492,7 +493,7 @@ void Device::error_next(void)
 
 void Device::error(const char *err)
 {
-	if (_error != NULL) delete _error;
+	if (_error != NULL) delete[] _error;
 	if (err != NULL) {
 		_error = util_strdup(err);
 		_error_ptr = _error;

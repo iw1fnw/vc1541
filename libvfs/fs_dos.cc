@@ -74,7 +74,7 @@ void FileSystemDOS::init(File *file)
 		buf[a] = '\0';
 		_dir->add_sorted(buf, blocks, type);
 		diremu_add_entry(buf, blocks, type);
-		delete buf;
+		delete[] buf;
 	}
 	closedir(d);
 }

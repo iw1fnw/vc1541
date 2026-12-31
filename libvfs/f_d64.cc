@@ -76,7 +76,7 @@ FileD64::~FileD64(void)
 	_buf[1] = _count - 2;
 	_fs->write_sector(_buf, _ts.track, _ts.sector);
 	_fs->close_dir_slot(_ts_dir, _dir_slot, _blocks);
-	delete _buf;
+	delete[] _buf;
 
 	*debug << _MODULE_ "DESTRUCTOR" << endl;
 }

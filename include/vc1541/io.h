@@ -49,6 +49,7 @@ public:
  		byte_t atn = 0, byte_t data = 3, byte_t clock = 1);
 
 
+	virtual ~IO() {}
 	virtual void setPort(word_t port);
 
 	virtual byte_t get(byte_t bits) = 0;

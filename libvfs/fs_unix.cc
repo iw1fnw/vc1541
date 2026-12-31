@@ -62,7 +62,7 @@ FileSystemUNIX::FileSystemUNIX(File *file) : FileSystem(file, "UNIX Directory")
 		_dir->add_sorted(buf, blocks, type);
 		diremu_add_entry(buf, blocks, type);
 
-		delete buf;
+		delete[] buf;
 	}
 	closedir(d);
 }

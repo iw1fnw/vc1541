@@ -28,7 +28,7 @@ FileSystemLNX::FileSystemLNX(File *file) : FileSystem(file, "LYNX Archive")
 	file->rewind();
 	dirmem = new char[dirlen];
 	if (file->read(dirmem, dirlen) != dirlen) {
-		delete dirmem;
+		delete[] dirmem;
 		return;
 	}
 
@@ -67,7 +67,7 @@ FileSystemLNX::FileSystemLNX(File *file) : FileSystem(file, "LYNX Archive")
 		diremu_add_entry(name, blocks, type);
 	}
 
-	delete dirmem;
+	delete[] dirmem;
 }
 
 FileSystemLNX::~FileSystemLNX(void)

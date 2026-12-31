@@ -183,7 +183,7 @@ FileSystemZIPC::FileSystemZIPC(File *file) : FileSystem(file, "ZipCode (DiskPack
 		n[0] = '3';
 		f = new FileDOS(file->dir(), n);
 		if (!f->ok()) {
-			delete n;
+			delete[] n;
 			delete f;
 			return;
 		}
@@ -261,12 +261,12 @@ FileSystemZIPC::FileSystemZIPC(File *file) : FileSystem(file, "ZipCode (DiskPack
 	} while (ptr[0] != 0);
 
 	if (n != 0) {
-		delete n;
+		delete[] n;
 		delete f;
 	}
 
-	delete trackbuf;
-	delete buf;
+	delete[] trackbuf;
+	delete[] buf;
 }
 
 FileSystemZIPC::~FileSystemZIPC(void)
@@ -295,12 +295,12 @@ bool FileSystemZIPC::check_type_zipc(File *file)
 		if ((c >= '1') && (c <= '5')) {
 			n[0] = '1';
 		} else {
-			delete n;
+			delete[] n;
 			return false;
 		}
 		f = new FileDOS(file->dir(), n);
 		if (!f->ok()) {
-			delete n;
+			delete[] n;
 			delete f;
 			return false;
 		}
@@ -312,7 +312,7 @@ bool FileSystemZIPC::check_type_zipc(File *file)
 	f->rewind();
 
 	if (n != 0) {
-		delete n;
+		delete[] n;
 		delete f;
 	}
 

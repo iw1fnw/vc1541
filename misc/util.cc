@@ -164,9 +164,9 @@ int util_exec_wait(const char *prg, bool close_stdin, const char *ofile, ...)
         }
 
         for (a = 1;a < len;a++) {
-                delete argv[a];
+                delete[] argv[a];
         }
-        delete argv;
+        delete[] argv;
 
         return WEXITSTATUS(status);
 }

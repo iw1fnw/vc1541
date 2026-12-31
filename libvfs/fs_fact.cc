@@ -80,7 +80,7 @@ FileSystem * FSFactory::get_fs(Device *dev, FileSystem *fs, DirectoryEntry *e)
 
         path = dev->path();
 	f = fs->open(path, e);
-	delete path;
+	delete[] path;
 
        	if (f == NULL) return NULL;
 

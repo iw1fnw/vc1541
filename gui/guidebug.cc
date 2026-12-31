@@ -147,12 +147,12 @@ std::streamsize TDebugScroller::addStr(const char *s, std::streamsize n)
 
         while (1) {
 		a = b;
-	        while ((s[b] != '\n') && (s[b] != '\0') && (b < n)) b++;
+	        while ((b < n) && (s[b] != '\n') && (s[b] != '\0')) b++;
 
 	       	if (b > a) {
 	       		addToCurrent(&s[a], b - a);
                 }
-	        if ((s[b] == '\0') || (b >= n)) break;
+	        if ((b >= n) || (s[b] == '\0')) break;
                 b++;
 
 	        if (++_cur_line >= MAX_LINES) _cur_line = 0;

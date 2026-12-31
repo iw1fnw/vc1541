@@ -38,10 +38,10 @@ FileSystem::~FileSystem(void)
         ASSERT(_refcount == 0);
 
 	delete _dir;
-	delete _fstype;
+	delete[] _fstype;
 	delete _file;
 	for (a = 0;a < 19;a++) {
-		if (_dir_sector[a] != NULL) delete _dir_sector[a];
+		if (_dir_sector[a] != NULL) delete[] _dir_sector[a];
 	}
 }
 

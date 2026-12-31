@@ -45,7 +45,19 @@ public:
         }
 
         ~dirbuf(void) {
-                if (_val != NULL) delete _val;
+                dirbuf *ptr, *next;
+
+                if (_val != NULL) delete[] _val;
+                /* 
+                 * Delete with loop rather than with recursion - it could also be:
+                 * if (_next != NULL) delete _next;
+                 * but it may fill the stack if too many files
+                 */
+                for (ptr = _next;ptr != NULL;ptr = next) {
+                        next = ptr->_next;
+                        ptr->_next = NULL;
+                        delete ptr;
+                }
         }
 
         void add(char *name, long len) {

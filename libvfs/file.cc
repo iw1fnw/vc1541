@@ -45,9 +45,9 @@ File::File(const char *path, const char *name, file_mode_t mode)
 
 File::~File(void)
 {
-	delete _path;
-	delete _name;
-	delete _buf;
+	delete[] _path;
+	delete[] _name;
+	delete[] _buf;
 #if DEBUG_LEVEL > 1
 	*debug << _MODULE_ "DESTRUCTOR File: " << this << endl;
 #endif
@@ -202,7 +202,7 @@ FileDOS::~FileDOS(void)
 		*debug << _MODULE_ "GZIP del:   " << _realpath << endl;
 #endif
                 unlink(_realpath);
-        	delete _realpath;
+		delete[] _realpath;
         }
 #if DEBUG_LEVEL > 1
 	*debug << _MODULE_ "DESTRUCTOR FileDOS: " << this << endl;
