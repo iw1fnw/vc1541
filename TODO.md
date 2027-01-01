@@ -20,6 +20,7 @@ removed and their numbers are not used again.
 | [16](#16-zip-listing-with-recent-unzip-versions) | ZIP listing with recent `unzip` versions | Bug | DOS, Linux | Small |
 | [17](#17-interrupted-save) | Interrupted SAVE: delete the partial file | Improvement, to be decided | DOS | Medium |
 | [18](#18-memory-leaks) | Memory leaks | Clean-up, one small bug | DOS, Linux | Small |
+| [19](#19-small-bugs-in-images-archives-and-sector-view) | Small bugs in images, archives and sector view | Bug, not critical | DOS, Linux | Small |
 
 ## 3. SAVE on Linux
 
@@ -123,7 +124,30 @@ The original notices of Torsten Paul and Wolfgang Moser must remain.
 
 All compile-time warning solved except `tmpnam()` (14 warnings, plus one from
 the linker): not safe on Linux, `mkstemp()` is the replacement.
-To be assessed what is best approach to remove it using same approach in DOS and Linux.
+
+**Preferred approach:** different on the two systems, inside one function in `util.cc`, e.g.
+`util_tmpname()`, called in place of `tmpnam()`:
+
+- Linux: `mkstemp()` with `/tmp/vc1541_XXXXXX`, which fits in `L_tmpnam`. It creates the
+  file, which is then closed, and only the name is returned.
+- DOS: `tmpnam()` as now. It returns only a name, the file doesn't exist yet.
+
+**To be checked first:** how the name is used after it is created.
+
+| Where | Who writes the file | Who deletes it |
+|-------|---------------------|----------------|
+| `fs_arj.cc`, `fs_lha.cc`, `fs_tar.cc`, `fs_zip.cc`, `fs_zoo.cc` (2 each) | The external program, with `util_exec_wait()` on Linux and `util_system()` on DOS. Then opened as `FileDOS_Tmp` | `~FileDOS_Tmp()` |
+| `fs_d64.cc`, `fs_lnx.cc`, `fs_t64.cc` (1 each) | `open()`, through `FileDOS_Tmp` | `~FileDOS_Tmp()` |
+| `FileDOS::check_gzip()` in `file.cc` (1) | `gzip`, as above. Then opened with `fopen()` | `~FileDOS()`, with `_realpath` |
+
+- `util_exec_wait()` opens the file with `O_CREAT | O_EXCL`, which fails if the file exists.
+  With `mkstemp()` it always exists, so `O_EXCL` must be replaced with `O_TRUNC`, otherwise
+  all the archives and the gzip files stop working on Linux.
+- On Linux the file exists even if nothing is written to it, so it must be deleted in the
+  error cases too.
+
+**Test:** on Linux and DOS, list and LOAD from each type of archive and image, and from a
+gzip file. No temporary file must remain at the end.
 
 To remember: there are few (char *) casts added to remove warnings which may need a better solution.
 
@@ -374,15 +398,43 @@ them affects a transfer.
 file with subdirectories, then exit. There must be no report. The messages are easier to
 read in a file: `ASAN_OPTIONS=log_path=/tmp/asan`.
 
+## 19. Small bugs in images, archives and sector view
+
+Found while looking at the compile-time warnings (point 7). Not critical.
+
+| Bug | Where | Platform | Problem | Proposal |
+|-----|-------|----------|---------|----------|
+| A | `FileSystemLNX::open()`, `fs_lnx.cc` | DOS, Linux | The files in a LYNX archive never open: `File_RDWR` (`"rb+"`) needs an existing file, but the temporary one doesn't exist yet | `File_C_RDWR`, as in `fs_d64.cc` and `fs_t64.cc` |
+| B | `FileSystemLNX::open()`, `fs_lnx.cc` | DOS, Linux | Names padded with `0xa0` aren't found: the padding is removed in the directory, but not here | Remove it before the `strcmp()` too |
+| C | `FileDOS::check_gzip()`, `file.cc` | DOS, Linux | With a corrupt gzip file `_f` is closed twice (crash on Linux), and the temporary file remains on the disk | `_f = NULL` after the `fclose()`, `unlink(tmp_name)` if `gzip` fails |
+| D | `t64_file`, `fs_t64.h` | Linux, 64-bit | `long` is 8 bytes instead of 4, so the structure doesn't match the file: wrong names and data | `uint32_t offset`, `int32_t _unused2` |
+| E | `TSectorView::set_track_sector()`, `gui.cc` | DOS, Linux | With a track above 35, `_stab[t]` is read outside the array | `else if` in the second check |
+
+A, C and D were seen on Linux with small test files. B was seen with a test file only, to
+be confirmed with a real LYNX archive. E was found by reading the code.
+
+A is necessary even if `tmpnam()` is replaced first: `mkstemp()` creates the file, so the
+bug would disappear on Linux but remain on DOS.
+
+**Test:**
+
+- A, B: LOAD from a LYNX archive a file with a short name and one with 16 characters.
+- C: open a bad file, made with `printf '\x1f\x8bgarbage' > bad.gz`. No crash, and no
+  temporary file left.
+- D: list a T64 image and LOAD from it on Linux, compare with DOS.
+- E: build with `SANITIZE=undefined` and enter track 99 in the sector view.
+
 ## Suggested order
 
 1. Point 18, small.
-2. Point 7, first group.
+2. Point 7, `tmpnam()`.
 3. Point 13, then point 3, which needs the same rules for the names.
 4. Points 4 and 5, after the decision.
-5. Point 7, second group.
+5. Point 7, `(char *)` casts.
 6. Point 9: choose what is useful, most of it can wait until after the release.
 7. Point 6, just before the release.
+
+Point 19 at any time, it doesn't depend on the others.
 
 Point 14 after point 13, when it is decided what to implement.
 
