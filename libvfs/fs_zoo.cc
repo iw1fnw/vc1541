@@ -68,13 +68,13 @@ void FileSystemZOO::parse(const char *filename)
 FileSystemZOO::FileSystemZOO(File *file) :
  		FileSystemEXEC(file, "External Archiver (ZOO)")
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
-       	sprintf(buf,
+        char buf[1024];
+        sprintf(buf,
                	"zoo l %s > %s",
        		file->realpath(), tmp_name);
 
@@ -94,13 +94,13 @@ FileSystemZOO::~FileSystemZOO()
 
 File * FileSystemZOO::open(const char * /*path*/, DirectoryEntry *e)
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
-       	sprintf(buf, "zoo xpq %s %s > %s",
+        char buf[1024];
+        sprintf(buf, "zoo xpq %s %s > %s",
                	_file->realpath(), e->name(), tmp_name);
         util_system(buf, true);
 #endif /* MSDOS */

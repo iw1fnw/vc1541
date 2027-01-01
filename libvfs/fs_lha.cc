@@ -17,7 +17,6 @@
 
 void FileSystemLHA::parse(const char *filename)
 {
-	int a;
 	File *f;
         int state;
         int blocks;
@@ -54,7 +53,7 @@ void FileSystemLHA::parse(const char *filename)
 #ifdef MSDOS
                         buf[14] = '\0';
                         buf[26] = '\0';
-                        for (a = 13;a > 0;a--) {
+                        for (int a = 13;a > 0;a--) {
                         	if (buf[a] == ' ') {
                         		buf[a] = '\0';
                                         break;
@@ -82,12 +81,12 @@ void FileSystemLHA::parse(const char *filename)
 FileSystemLHA::FileSystemLHA(File *file) :
  		FileSystemEXEC(file, "External Archiver (LHA)")
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
+	char buf[1024];
        	sprintf(buf,
                	"lha l %s > %s",
        		file->realpath(), tmp_name);
@@ -107,12 +106,12 @@ FileSystemLHA::~FileSystemLHA()
 
 File * FileSystemLHA::open(const char * /*path*/, DirectoryEntry *e)
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
+	char buf[1024];
        	sprintf(buf, "lha p /m /n %s %s > %s",
                	_file->realpath(), e->name(), tmp_name);
         util_system(buf, false);

@@ -25,12 +25,12 @@ typedef bool (*ConstrainFunc)(const char *, const char *);
 
 struct _CmdArguments
 {
-	char *name;
+	const char *name;
 	bool has_arg;
 	bool is_given;
-	char *arg;
+	const char *arg;
 	ConstrainFunc func;
-	char *desc;
+	const char *desc;
 };
 typedef struct _CmdArguments CmdArguments;
 

@@ -121,27 +121,11 @@ The original notices of Torsten Paul and Wolfgang Moser must remain.
 
 ## 7. Compile-time warnings
 
-Linux build with `-Wall` and a recent GCC: about 85 warnings, almost all in the
-original code. The DOS build uses another compiler version, so its list must be
-collected separately.
+All compile-time warning solved except `tmpnam()` (14 warnings, plus one from
+the linker): not safe on Linux, `mkstemp()` is the replacement.
+To be assessed what is best approach to remove it using same approach in DOS and Linux.
 
-**To fix first, as they can be real errors:**
-
-- `-Wint-to-pointer-cast` (1): `gui.cc`, relevant on 64-bit systems.
-- `-Wdangling-else` (1): `gui.cc`, check that the `else` belongs to the right `if`.
-- `tmpnam()` (14 warnings, plus one from the linker): not safe on Linux, `mkstemp()` is
-  the replacement. Check what DJGPP offers.
-
-**Clean-up only:**
-
-- `-Wwrite-strings` (42): `char *` to be changed to `const char *`. The changes
-  spread to the function parameters, so it is better to do them together.
-- `-Wunused-variable`, `-Wunused-but-set-variable`, `-Wunused-function` (20).
-  `check_tsc()` in `main.cc` is used only on DOS and needs an `#ifdef`.
-- `-Wreorder` (3), `-Wsign-compare` (1).
-
-Hiding the warnings with compiler options isn't recommended, as it would hide the
-first group too. One commit for each type makes the review easier.
+To remember: there are few (char *) casts added to remove warnings which may need a better solution.
 
 ## 9. Points left open by the original author
 

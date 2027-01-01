@@ -89,7 +89,8 @@ void FileSystemZIP::update(void)
 {
         long blocks;
         dirbuf *ptr = _db;
-        char *p, *name, *last, *type;
+        char *p, *name, *last;
+        const char *type;
 
         if (ptr->value() == NULL) return;
 
@@ -138,7 +139,6 @@ void FileSystemZIP::update(void)
 FileSystemZIP::FileSystemZIP(File *file) :
  		FileSystemEXEC(file, "External Archiver (ZIP)")
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 #if DEBUG_LEVEL > 9
@@ -151,6 +151,7 @@ FileSystemZIP::FileSystemZIP(File *file) :
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
+	char buf[1024];
         sprintf(buf,
 		"unzip386 -l -U %s > %s",
 		file->realpath(), tmp_name);
@@ -252,7 +253,7 @@ FileSystem * FileSystemZIP::chdir_internal(DirectoryEntry *e, int idx)
         /*
          *  find entry to change to and...
          */
-        if (idx >= _dir->size()) return NULL;
+        if (idx < 0 || static_cast<size_t>(idx) >= _dir->size()) return NULL;
         Directory::iterator it = _dir->begin();
         for (a = 0;a < idx;a++) it++;
 

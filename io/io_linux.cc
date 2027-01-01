@@ -36,8 +36,10 @@
 IO_Linux::IO_Linux(int mhz, word_t port, int extended_cable, byte_t atn, byte_t data, byte_t clock) :
 	IO(port, extended_cable, atn, data, clock)
 {
+#ifdef HAVE_TSC
 	profile_value p1, p2;
         int mhz1, mhz2;
+#endif /* HAVE_TSC */
 
         _mhz = 0;
 	if (mhz != 0) {

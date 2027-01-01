@@ -67,12 +67,12 @@ void FileSystemARJ::parse(const char *filename)
 FileSystemARJ::FileSystemARJ(File *file) :
  		FileSystemEXEC(file, "External Archiver (ARJ)")
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
+	char buf[1024];
        	sprintf(buf,
 		"arj l %s > %s",
 		file->realpath(), tmp_name);
@@ -90,7 +90,6 @@ FileSystemARJ::~FileSystemARJ(void)
 
 File * FileSystemARJ::open(const char * /*path*/, DirectoryEntry *e)
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 #ifdef LINUX
@@ -100,6 +99,7 @@ File * FileSystemARJ::open(const char * /*path*/, DirectoryEntry *e)
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
+	char buf[1024];
        	sprintf(buf, "arj p -ja1 -i %s %s > %s",
                	_file->realpath(), e->name(), tmp_name);
         util_system(buf, true);

@@ -77,11 +77,12 @@ void TChangeableText::draw()
                while ((p < l) && (s[p] != ' ') && (s[p] != '\n'))
                    ++p;
                } while ((p < l) && (p < i + size.x) && (s[p] != '\n'));
-            if (p > i + size.x)
+            if (p > i + size.x) {
                 if (j > i)
                     p = j; 
                 else 
                     p = i + size.x;
+            }
             if (center == True)
                j = (size.x - p + i) / 2 ;
             else 
@@ -580,8 +581,8 @@ void App::shutDown(void)
 }
 
 TSectorWindow::TSectorWindow(const TRect &bounds, const char *title, Device *dev)
-	: TDialog(bounds, title),
-	  TWindowInit(&TSectorWindow::initFrame)
+	: TWindowInit(&TSectorWindow::initFrame),
+	TDialog(bounds, title)
 {
 	_view =	new TSectorView(TRect(1, 3, 73, 19), dev);
 	insert(_il_s = new TInputLine(TRect(24, 1, 29, 2), 3));
@@ -827,6 +828,6 @@ void TSectorView::draw(void)
 	ts = _track << 8 | _sector;
 	event.what = evCommand;
 	event.message.command = cmSetTrackSector;
-	event.message.infoPtr = (void *)ts;
+	event.message.infoPtr = (void *)(ulong)ts;
 	putEvent(event);
 }

@@ -281,7 +281,6 @@ bool Device::write_sector(byte_t *buf, int track, int sector)
  */
 int Device::chdir(const char *newpath)
 {
-	unsigned int a;
 	int err;
 	char *p;
 	char *ptr, *tmp;
@@ -290,8 +289,9 @@ int Device::chdir(const char *newpath)
         FileSystem *new_fs;
 
 	p = util_strdup(newpath);
+
 #ifdef MSDOS
-	for (a = 0;a < strlen(p);a++) {
+	for (size_t a = 0;a < strlen(p);a++) {
 		// p[a] = toupper(p[a]);
 		if (p[a] == '\\') p[a] = '/';
 	}

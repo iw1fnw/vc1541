@@ -29,7 +29,8 @@ void FileSystemDOS::init(File *file)
 	struct stat st;
         struct statfs stfs;
 	const char *path;
-	char *type, *buf;
+	char *buf;
+	const char *type;
 	struct dirent *ent;
 	int a, len, blocks;
 	char p[1024];

@@ -13,7 +13,7 @@
 FileSystemT64::FileSystemT64(File *file) : FileSystem(file, "Tape Image (T64)")
 {
 	int a, b;
-	char *type;
+	const char *type;
 	t64_tape_t tr;
 	t64_file_t fr;
 	word_t blocks;
@@ -71,7 +71,7 @@ File * FileSystemT64::open(const char * /*path*/, DirectoryEntry *e)
 	char fname[17];
 	t64_tape_t tr;
 	t64_file_t fr;
-	word_t a, b, c, blocks;
+	word_t a, b; //,c , blocks;
 
 	_file = file();
 	_file->rewind();
@@ -101,7 +101,7 @@ File * FileSystemT64::open(const char * /*path*/, DirectoryEntry *e)
 	}
 
 	if (found) {
-		blocks = (fr.end - fr.start + 253) / 254;
+		// blocks = (fr.end - fr.start + 253) / 254;
 
 		tmpnam(tmp_name);
 	        f = new FileDOS_Tmp(tmp_name, NULL, File_C_RDWR);
@@ -115,7 +115,8 @@ File * FileSystemT64::open(const char * /*path*/, DirectoryEntry *e)
 
 		if (!_file->seek(fr.offset)) return NULL;
 
-		b = c = 0;
+		b = 0;
+		// c = 0;
 		for (a = fr.start;a < fr.end - 1;a++) {
 			_file->read(&tmp, 1);
 			f->write(&tmp, 1);

@@ -45,13 +45,13 @@ void FileSystemTAR::parse(const char *filename)
 FileSystemTAR::FileSystemTAR(File *file) :
  		FileSystemEXEC(file, "External Archiver (TAR)")
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
-       	sprintf(buf,
+        char buf[1024];
+        sprintf(buf,
                	"gtar tf %s > %s",
        		file->realpath(), tmp_name);
 	util_system(buf, true);
@@ -69,13 +69,13 @@ FileSystemTAR::~FileSystemTAR(void)
 
 File * FileSystemTAR::open(const char * /*path*/, DirectoryEntry *e)
 {
-	char buf[1024];
         char tmp_name[L_tmpnam];
 
 	tmpnam(tmp_name);
 
 #ifdef MSDOS
-       	sprintf(buf, "tar xOf %s %s > %s",
+        char buf[1024];
+        sprintf(buf, "tar xOf %s %s > %s",
                	_file->realpath(), e->name(), tmp_name);
         util_system(buf, true);
 #endif /* MSDOS */

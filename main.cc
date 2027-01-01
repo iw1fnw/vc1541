@@ -52,7 +52,7 @@
 #define stricmp strcasecmp
 #endif /* LINUX */
 
-static char * abort_str = NULL;
+static const char *abort_str = NULL;
 static jmp_buf jmp_buf_sigill;
 static volatile int have_tsc = 1;
 
@@ -186,6 +186,7 @@ void signal_handler_SIGILL(int /* sig */)
 	longjmp(jmp_buf_sigill, 0);
 }
 
+#ifdef MSDOS
 static int check_tsc(void)
 {
 	signal(SIGILL, signal_handler_SIGILL);
@@ -203,6 +204,7 @@ static int check_tsc(void)
 
 	return have_tsc;
 }
+#endif /* MSDOS */
 
 /*
  *  Open the port of the serial adapter given with '-com'.

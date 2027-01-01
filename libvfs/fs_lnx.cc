@@ -17,7 +17,8 @@ FileSystemLNX::FileSystemLNX(File *file) : FileSystem(file, "LYNX Archive")
 	int state;
 	word_t a, b, c;
 	word_t dirlen, direntries;
-	char *name, *len, *type, *last;
+	const char *type;
+	char *name, *len, *last;
 	char buf[BLOCK_LEN], *dirmem;
 	word_t blocks;
 

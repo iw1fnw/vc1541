@@ -65,7 +65,7 @@ class FileDOS : public File
 {
 protected:
 	FILE *_f;
-	char *_mode_str;
+	const char *_mode_str;
 	char *_realpath;
 
 	void check_gzip(void);

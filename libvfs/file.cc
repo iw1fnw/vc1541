@@ -101,7 +101,6 @@ FileDOS::FileDOS(const char *path, const char *name, file_mode_t mode) :
         char *tmp;
 #endif
 	struct stat statbuf;
-	int len;
 
 #if DEBUG_LEVEL > 1
 	*debug << _MODULE_ "CONSTRUCTOR FileDOS: " << this << endl;
@@ -112,13 +111,10 @@ FileDOS::FileDOS(const char *path, const char *name, file_mode_t mode) :
 	/*
 	 *  convert / to \
 	 */
-	len = strlen(_buf);
+	int len = strlen(_buf);
         for (a = 0;a < len;a++) {
         	if (_buf[a] == '/') _buf[a] = '\\';
         }
-#endif /* MSDOS */
-
-#ifdef MSDOS
 	/*
 	 *  check for c: -> c:\
 	 */
@@ -214,7 +210,6 @@ void FileDOS::check_gzip(void)
 {
 	int a;
         char buf[2];
-        char cmd[1024];
         char tmp_name[L_tmpnam];
 	struct stat statbuf;
 
@@ -228,6 +223,7 @@ void FileDOS::check_gzip(void)
 
 	tmpnam(tmp_name);
 #ifdef MSDOS
+	char cmd[1024];
 	sprintf(cmd, "gzip -dc \"%s\" > %s", _buf, tmp_name);
 	if (util_system(cmd, true) == 0) {
 #endif /* MSDOS */

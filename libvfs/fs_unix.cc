@@ -21,8 +21,8 @@ FileSystemUNIX::FileSystemUNIX(File *file) : FileSystem(file, "UNIX Directory")
 	DIR *d;
 	struct stat st;
         struct statfs stfs;
-	const char *path;
-	char *type, *buf;
+	const char *path, *type;
+	char *buf;
 	struct dirent *ent;
 	int a, len, blocks;
 	char p[1024];
